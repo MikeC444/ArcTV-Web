@@ -203,6 +203,147 @@ export const adminUsersQuery = (f: AdminFilters, limit: number, offset: number):
 export const fetchAdminUsers = (f: AdminFilters, limit: number, offset = 0) => api<AdminUserList>(`/admin/users?${adminUsersQuery(f, limit, offset)}`);
 export const fetchAdminUser = (id: string) => api<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`);
 
+/** How far back the Watching view looks: anyone who saved playback progress in this long counts. */
+export const RECENT_WATCH_WINDOW_MS = 15 * 60_000;
+const SEEN_WINDOW_FILTER: AdminFilters = { ...NO_FILTERS, seen: "1h" };
+const MAX_RECENT_USERS = 100;
+const DETAIL_PARALLEL = 6;
+
+/** One person's account details for everyone who used Arc TV in the last hour, to find who watched in the last 15 minutes (the live list only reaches back about a minute). Skips a person it can't read. */
+export async function fetchRecentWatchers(): Promise<AdminUserDetail[]> {
+  const { users } = await fetchAdminUsers(SEEN_WINDOW_FILTER, MAX_RECENT_USERS);
+  const out: AdminUserDetail[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(DETAIL_PARALLEL, users.length) }, async () => {
+      while (next < users.length) {
+        const user = users[next++]!;
+        try {
+          out.push(await fetchAdminUser(user.id));
+        } catch {
+          /* one unreadable account must not hide everyone else */
+        }
+      }
+    }),
+  );
+  return out;
+}
+
+/** What the Watching view shows for one person: their latest title in the window, on which device, and whether it is playing right now. */
+export interface WatchCard {
+  userId: string;
+  email: string;
+  displayName: string | null;
+  profileName: string | null;
+  platform: string;
+  appVersion: string | null;
+  deviceName: string;
+  title: string | null;
+  contentType: string | null;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  episodeTitle: string | null;
+  positionMs: number | null;
+  durationMs: number | null;
+  /** When playback progress was last saved. */
+  at: string;
+  /** Saving progress right now (it is in the live list). */
+  live: boolean;
+  /** Other titles the same person watched in the window. */
+  more: number;
+}
+
+interface WatchEvent {
+  profileId: string;
+  title: string;
+  contentType: string;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  episodeTitle: string | null;
+  positionMs: number;
+  durationMs: number;
+  at: string;
+}
+
+/** The distinct titles one person watched inside the window, newest first (Continue Watching and history together; a row that never got anywhere does not count). */
+function watchEvents(detail: AdminUserDetail, now: number, windowMs: number): WatchEvent[] {
+  const events: WatchEvent[] = [
+    ...detail.continueWatching.map((c) => ({ profileId: c.profileId, title: c.title, contentType: c.contentType, seasonNumber: c.seasonNumber, episodeNumber: c.episodeNumber, episodeTitle: c.episodeTitle, positionMs: c.positionMs, durationMs: c.durationMs, at: c.lastWatchedAt })),
+    ...detail.history.filter((h) => h.positionMs > 0 || h.completed).map((h) => ({ profileId: h.profileId, title: h.title, contentType: h.contentType, seasonNumber: h.seasonNumber, episodeNumber: h.episodeNumber, episodeTitle: null, positionMs: h.positionMs, durationMs: h.durationMs, at: h.watchedAt })),
+  ].filter((e) => {
+    const t = Date.parse(e.at);
+    return !Number.isNaN(t) && now - t <= windowMs && t - now < 60_000;
+  });
+  events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const seen = new Set<string>();
+  return events.filter((e) => {
+    const key = `${e.profileId}|${e.title}|${e.seasonNumber}|${e.episodeNumber}`;
+    return !seen.has(key) && (seen.add(key), true);
+  });
+}
+
+/**
+ * The Watching view's cards: everyone who watched something in the last `windowMs`, from their saved Continue Watching and history, with whoever is saving
+ * progress right now (the live list) shown as live and with its fresher title, position and device. Newest first; one card per person.
+ */
+export function watchCards(live: readonly WatchingNow[], details: readonly AdminUserDetail[], now: number = Date.now(), windowMs: number = RECENT_WATCH_WINDOW_MS): WatchCard[] {
+  const liveBy = new Map<string, WatchingNow>();
+  for (const w of live) {
+    const prior = liveBy.get(w.userId);
+    if (!prior || Date.parse(w.lastProgressAt) > Date.parse(prior.lastProgressAt)) liveBy.set(w.userId, w);
+  }
+  const cards = new Map<string, WatchCard>();
+  for (const detail of details) {
+    const events = watchEvents(detail, now, windowMs);
+    const latest = events[0];
+    if (!latest) continue;
+    const device = [...detail.devices].sort((a, b) => Date.parse(b.lastSeenAt ?? "") - Date.parse(a.lastSeenAt ?? "") || 0)[0];
+    cards.set(detail.user.id, {
+      userId: detail.user.id,
+      email: detail.user.email,
+      displayName: detail.user.displayName,
+      profileName: detail.profiles.find((p) => p.id === latest.profileId)?.name ?? null,
+      platform: device?.platform ?? "unknown",
+      appVersion: device?.appVersion ?? null,
+      deviceName: device?.name ?? "",
+      title: latest.title,
+      contentType: latest.contentType,
+      seasonNumber: latest.seasonNumber,
+      episodeNumber: latest.episodeNumber,
+      episodeTitle: latest.episodeTitle,
+      positionMs: latest.positionMs,
+      durationMs: latest.durationMs,
+      at: latest.at,
+      live: false,
+      more: events.length - 1,
+    });
+  }
+  for (const w of liveBy.values()) {
+    const base = cards.get(w.userId);
+    const fresh: WatchCard = {
+      userId: w.userId,
+      email: w.email,
+      displayName: w.displayName,
+      profileName: w.profileName ?? base?.profileName ?? null,
+      platform: w.platform,
+      appVersion: w.appVersion,
+      deviceName: w.deviceName,
+      title: w.title ?? base?.title ?? null,
+      contentType: w.contentType ?? base?.contentType ?? null,
+      seasonNumber: w.title ? w.seasonNumber : (base?.seasonNumber ?? null),
+      episodeNumber: w.title ? w.episodeNumber : (base?.episodeNumber ?? null),
+      episodeTitle: w.title ? w.episodeTitle : (base?.episodeTitle ?? null),
+      positionMs: w.title ? w.positionMs : (base?.positionMs ?? null),
+      durationMs: w.title ? w.durationMs : (base?.durationMs ?? null),
+      at: w.lastProgressAt,
+      live: true,
+      more: base?.more ?? 0,
+    };
+    cards.set(w.userId, fresh);
+  }
+  return [...cards.values()].sort((a, b) => Number(b.live) - Number(a.live) || Date.parse(b.at) - Date.parse(a.at));
+}
+
 /** The newest version number among devices, comparing dotted numbers ("0.1.10" is newer than "0.1.9"); non-numeric ones (web, unknown) never count. */
 export function newestVersion(versions: string[]): string | null {
   const parse = (v: string) => (/^\d+(\.\d+)*$/.test(v) ? v.split(".").map(Number) : null);
