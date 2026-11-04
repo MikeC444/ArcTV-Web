@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as admin from "../../state/admin";
+import { resetWatchingFeed } from "../../state/watchingFeed";
 import { WatchingView } from "./WatchingView";
 
 // A plain function (not a spy), so a rejection is only ever seen by the component's own handler.
@@ -29,10 +30,14 @@ const row = (over: Partial<admin.WatchingNow> = {}): admin.WatchingNow => ({
 });
 
 beforeEach(() => {
+  resetWatchingFeed();
   respond(async () => ({ windowSeconds: 45, watching: [] }));
   respondRecent(async () => []);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetWatchingFeed();
+});
 
 describe("WatchingView", () => {
   it("shows who is watching, what, and how far in", async () => {

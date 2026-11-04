@@ -15,6 +15,7 @@ import { WatchingView } from "./WatchingView";
 import { useAgo, useSummary } from "./useSummary";
 import { platformName } from "../../lib/dash";
 import { platformSplit, windowLabel } from "../../state/admin";
+import { useWatchingFeed } from "../../state/watchingFeed";
 import { VIEWS, type ViewId } from "./views";
 
 /** "/admin/users/<id>" → view and user; anything unknown falls back to the overview. */
@@ -34,6 +35,7 @@ export function Dashboard() {
   const { summary, error, updatedAt, refresh } = useSummary();
   const ago = useAgo(updatedAt);
   const [palette, setPalette] = useState(false);
+  const feed = useWatchingFeed(); // the same numbers the Watching view shows, so the top bar's pill always matches it
 
   useEffect(() => {
     document.title = "Developer dashboard · Arc TV";
@@ -64,8 +66,8 @@ export function Dashboard() {
 
   const live = summary?.live;
   const liveTip = useMemo(
-    () => (live ? `Online: ${platformSplit(live.online.byPlatform, platformName) || "nobody"}. Used Arc TV in the last ${windowLabel(live.onlineWindowSeconds)}. Watching: saved progress in the last ${windowLabel(live.watchingWindowSeconds)}.` : ""),
-    [live],
+    () => (live ? `Online: ${platformSplit(live.online.byPlatform, platformName) || "nobody"}. Used Arc TV in the last ${windowLabel(live.onlineWindowSeconds)}. Watched: saved playback progress in the last 15 minutes (${feed.recentKnown ? feed.watchingNow : live.watching.users} playing right now).` : ""),
+    [live, feed.recentKnown, feed.watchingNow],
   );
   const title = VIEWS.find((v) => v.id === view)!.label;
 
@@ -78,7 +80,7 @@ export function Dashboard() {
           {live ? (
             <div className="dash__live" title={liveTip}>
               <button type="button" className="dd-pill dd-pill--btn" onClick={() => go("users")} title="See every account"><span className="dd-dot" /><b>{live.online.users}</b> online</button>
-              <button type="button" className="dd-pill dd-pill--btn" onClick={() => go("watching")} title="See who is watching"><span className="dd-dot dd-dot--v" /><b>{live.watching.users}</b> watching</button>
+              <button type="button" className="dd-pill dd-pill--btn" onClick={() => go("watching")} title="See who watched in the last 15 minutes"><span className="dd-dot dd-dot--v" /><b>{feed.recentKnown ? feed.cards.length : live.watching.users}</b> {feed.recentKnown ? "watched · 15 min" : "watching"}</button>
             </div>
           ) : null}
           <span className="dash__sp" />

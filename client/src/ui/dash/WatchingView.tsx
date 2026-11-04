@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import { platformColor, platformName } from "../../lib/dash";
 import { formatElapsed, timeAgo } from "../../lib/format";
-import { fetchRecentWatchers, fetchWatching, RECENT_WATCH_WINDOW_MS, watchCards, type AdminUserDetail, type WatchCard, type WatchingList } from "../../state/admin";
+import { RECENT_WATCH_WINDOW_MS, type WatchCard } from "../../state/admin";
+import { useWatchingFeed } from "../../state/watchingFeed";
 import { Spinner } from "../components/States";
 import { Card } from "./Primitives";
 
-const REFRESH_MS = 10_000;
-/** The last 15 minutes come from reading each recent person's account, so they refresh less often than the live list. */
-const RECENT_REFRESH_MS = 30_000;
 const WINDOW_LABEL = `${RECENT_WATCH_WINDOW_MS / 60_000} minutes`;
 
 const sxe = (w: Pick<WatchCard, "seasonNumber" | "episodeNumber">) => (w.seasonNumber != null && w.episodeNumber != null ? `S${w.seasonNumber} E${w.episodeNumber}` : null);
@@ -15,50 +12,11 @@ const progress = (w: Pick<WatchCard, "positionMs" | "durationMs">): number | nul
 
 /**
  * People who watched something in the last 15 minutes: one card per person, with the title, how far in, which app, and when (a live dot while they are
- * saving progress right now). The recent ones are read from each recent person's saved Continue Watching and history; the live list adds who is playing this
- * second. The live list refreshes every 10 seconds, the 15 minutes every 30.
+ * saving progress right now). The numbers come from `useWatchingFeed`, which the top bar's "watched" pill shares.
  */
 export function WatchingView({ onOpenUser }: { onOpenUser(id: string): void }) {
-  const [live, setLive] = useState<WatchingList | null>(null);
-  const [details, setDetails] = useState<AdminUserDetail[] | null>(null);
-  const [liveError, setLiveError] = useState(false);
-  const [recentError, setRecentError] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const loadLive = useCallback(async () => {
-    try {
-      setLive(await fetchWatching());
-      setLiveError(false);
-    } catch {
-      setLiveError(true);
-    }
-    setNow(Date.now());
-  }, []);
-  const loadRecent = useCallback(async () => {
-    try {
-      setDetails(await fetchRecentWatchers());
-      setRecentError(false);
-    } catch {
-      setRecentError(true);
-    }
-    setNow(Date.now());
-  }, []);
-  useEffect(() => {
-    void loadLive();
-    void loadRecent();
-    const visible = () => document.visibilityState === "visible";
-    const liveTimer = window.setInterval(() => visible() && void loadLive(), REFRESH_MS);
-    const recentTimer = window.setInterval(() => visible() && void loadRecent(), RECENT_REFRESH_MS);
-    return () => {
-      window.clearInterval(liveTimer);
-      window.clearInterval(recentTimer);
-    };
-  }, [loadLive, loadRecent]);
-
-  const cards = useMemo(() => watchCards(live?.watching ?? [], details ?? [], now), [live, details, now]);
-
-  const bothFailed = liveError && recentError && !live && !details;
-  if (!live && !details) return bothFailed ? <p className="dash__error" role="alert">Couldn't load who is watching. The backend may need redeploying.</p> : <Spinner />;
-  const watchingNow = cards.filter((c) => c.live).length;
+  const { cards, loading, liveError, recentError, now, watchingNow } = useWatchingFeed();
+  if (loading) return liveError && recentError ? <p className="dash__error" role="alert">Couldn't load who is watching. The backend may need redeploying.</p> : <Spinner />;
   const byPlatform = new Map<string, number>();
   for (const c of cards) byPlatform.set(c.platform, (byPlatform.get(c.platform) ?? 0) + 1);
 
