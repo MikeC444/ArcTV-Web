@@ -32,7 +32,7 @@ export function AppShell() {
   const fullScreen = pathname.startsWith("/sources") || pathname.startsWith("/admin"); // like the TV's SourcesScreen: its own back arrow, no top navigation (the developer dashboard has its own rail)
   return (
     <>
-      <a className="skip-link" href="#main">
+      <a data-spatial="skip" className="skip-link" href="#main">
         Skip to content
       </a>
       {fullScreen ? null : <TopNav transparent={overHero} />}

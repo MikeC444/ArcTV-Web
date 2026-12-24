@@ -76,4 +76,24 @@ test.describe("Home's rows open a title in place", () => {
     await card.locator(".card__surface").hover();
     await expect(card.locator(".panel__note")).toContainText("S2 E4 · 23m left");
   });
+
+  test("UP climbs the page row by row and only reaches the top bar from the top of it", async ({ page }) => {
+    const account = await newAccount("panelup");
+    await openSignedIn(page, account);
+    const rows = page.locator(".home__rows .row[data-panels]");
+    await expect(rows.nth(2)).toBeVisible();
+    await page.keyboard.press("Tab"); // keyboard mode
+    await rows.nth(2).locator(".card__surface").first().focus();
+    for (const above of [1, 0]) {
+      await page.waitForTimeout(600); // the panels and the scroll settle
+      await page.keyboard.press("ArrowUp");
+      await expect(rows.nth(above).locator(".card__surface:focus")).toHaveCount(1);
+    }
+    await page.waitForTimeout(600);
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".hero :focus")).toHaveCount(1);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();
+  });
 });

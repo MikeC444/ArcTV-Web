@@ -67,13 +67,18 @@ function score(direction: Direction, from: DOMRect, to: DOMRect): number {
 
 export function findNext(direction: Direction, current: Element, root: ParentNode = document): HTMLElement | null {
   const from = current.getBoundingClientRect();
+  const fromBar = !!current.closest(".topnav");
   let best: { el: HTMLElement; score: number } | null = null;
   root.querySelectorAll<HTMLElement>(FOCUSABLE).forEach((el) => {
     if (el === current || current.contains(el) || el.contains(current)) return;
     if (el.closest('[data-spatial="skip"]')) return;
     const rect = visibleRect(el);
     if (!rect) return;
-    const s = score(direction, from, rect);
+    const toBar = direction === "up" && !!el.closest(".topnav");
+    if (direction === "up" && fromBar && !toBar) return; // nothing is above the bar, even when the page is scrolled under it
+    // The bar floats over the page but belongs at its top, across its whole width: UP reaches it from any column, but anything of the page that is
+    // still above comes first unless the bar is right there (hence the heavy weight on its distance).
+    const s = toBar && !fromBar ? Math.max(0, from.top + window.scrollY - rect.height) * 5 : score(direction, from, rect);
     if (s < (best?.score ?? Infinity)) best = { el, score: s };
   });
   return (best as { el: HTMLElement } | null)?.el ?? null;
