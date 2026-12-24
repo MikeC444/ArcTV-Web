@@ -880,6 +880,15 @@
   .home .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
   .home .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
   .panel__backdrop { position: absolute; top: 0; left: 50%; width: var(--panel-open-w); height: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
+  /* The trailer fades in over the picture once it plays. Zoomed by a third: most trailers are wider than 16:9 and carry black bars, which this pushes out of the frame. */
+  .panel__trailer { position: absolute; inset: 0; opacity: 0; transition: opacity 600ms var(--ease); pointer-events: none; }
+  .panel[data-playing] .panel__trailer { opacity: 1; }
+  .panel__trailer iframe { position: absolute; top: 50%; left: 50%; width: var(--panel-open-w); height: 100%; border: 0; transform: translate(-50%, -50%) scale(1.34); }
+  .panel__sound { position: absolute; z-index: 4; right: calc(16 * var(--dp)); top: calc(var(--panel-h) - 52 * var(--dp)); width: calc(36 * var(--dp)); height: calc(36 * var(--dp)); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(8, 8, 10, 0.7); color: #fff; cursor: pointer; transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+  .panel__sound:hover, .panel__sound:focus-visible { background: rgba(60, 62, 70, 0.95); border-color: #fff; }
+  .panel__sound svg { width: 56%; height: 56%; }
+  .panel[data-cw] .panel__sound { top: calc(var(--panel-h) - 66 * var(--dp)); }
+  .panel[data-playing] .panel__note { right: calc(62 * var(--dp)); }
   .panel__scrim { position: absolute; inset: 0; background: radial-gradient(75% 95% at 0% 100%, rgba(8, 8, 10, 0.8), transparent 75%), linear-gradient(to bottom, transparent 62%, rgba(8, 8, 10, 0.55)); }
   .panel__mark { position: absolute; top: calc(14 * var(--dp)); right: calc(14 * var(--dp)); width: calc(30 * var(--dp)); height: auto; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.5)); }
   .panel__logo { position: absolute; left: calc(20 * var(--dp)); bottom: calc(20 * var(--dp)); width: auto; height: auto; max-width: 36%; max-height: 32%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7)); }

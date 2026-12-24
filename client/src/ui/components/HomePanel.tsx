@@ -1,18 +1,24 @@
-import { memo, useCallback, useEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
-import { MdCheck, MdMoreVert, MdPlayArrow } from "react-icons/md";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
+import { MdCheck, MdMoreVert, MdPlayArrow, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 import type { Content, RowStyle } from "../../domain/types";
 import { formatRuntime, pluralize } from "../../lib/format";
 import { sharpPoster } from "../../lib/imageSize";
+import { useAuth } from "../../state/auth";
 import { useCardMenu } from "../../state/cardMenu";
 import { useCardTarget } from "../../state/cardTarget";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { useTitleDetails } from "../../state/titleLogo";
+import { useTrailer } from "../../state/trailer";
+import { autoplayWelcome, useTrailerAutoplay } from "../../state/trailerAutoplay";
+import { PanelTrailer } from "./PanelTrailer";
 import { Surface } from "./Surface";
 
 /** How long the mouse rests on a panel before it opens, so crossing the page does not set the rows off; moving along a row that is already open is quicker. */
 const OPEN_MS = 220;
 const OPEN_NEXT_MS = 70;
 const CLOSE_MS = 160;
+/** How long a panel stays open before its trailer is fetched; with YouTube's own start-up it is on screen a second or two later. */
+const TRAILER_MS = 500;
 
 /** "2h 7m", and "46m" rather than "0h 46m". */
 const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
@@ -40,6 +46,7 @@ interface HomePanelProps {
 /**
  * A title in one of Home's rows on anything wider than a phone: at rest only its tall poster. Resting the mouse on it, or moving keyboard focus to it, opens it in place:
  * it widens to its landscape picture (the panels after it move along) with the title's logo, and a line of facts and the description appear below.
+ * Left open, it plays the title's trailer over the picture, without sound until asked, and stops as soon as it closes.
  */
 export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen, onOpenChange }: HomePanelProps) {
   const openMenu = useCardMenu((s) => s.open);
@@ -50,6 +57,29 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
   const details = useTitleDetails(content, opened);
+
+  const autoplay = useTrailerAutoplay((s) => s.enabled);
+  const sound = useTrailerAutoplay((s) => s.sound);
+  const setSound = useTrailerAutoplay((s) => s.setSound);
+  const signedIn = useAuth((s) => s.status === "signedIn");
+  const [lingered, setLingered] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!open || !autoplay || !autoplayWelcome()) return undefined;
+    const wait = window.setTimeout(() => setLingered(true), TRAILER_MS);
+    const onHide = () => document.hidden && setLingered(false); // another tab or app came to the front
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearTimeout(wait);
+      document.removeEventListener("visibilitychange", onHide);
+      setLingered(false);
+    };
+  }, [open, autoplay]);
+  const known = content.trailerIds?.length ? content.trailerIds : details?.trailerIds;
+  // the account's own lookup (the Trailer button's) is only asked for a title whose addon lists none
+  const lookup = useTrailer(content, lingered && signedIn && !known?.length);
+  const looked = lookup.kind === "found" ? lookup.value : null;
+  const trailers = useMemo(() => (known?.length ? known : looked ? [looked] : []), [known, looked]);
 
   const timer = useRef<number | null>(null);
   const cancel = useCallback(() => {
@@ -73,6 +103,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   };
   const onPointerLeave = () => (open ? later(false, CLOSE_MS) : cancel());
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    if (open) cancel(); // focus moved within the panel, to its sound button
     if (!event.target.matches(".card__surface:focus-visible")) return;
     cancel();
     onOpenChange(content.id, true);
@@ -118,7 +149,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   const noteIcon = isCw ? <MdPlayArrow /> : content.recommendReason ? "👍" : "⭐";
 
   return (
-    <div ref={rootRef} className="card panel" data-cw={isCw || undefined} data-open={open || undefined} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onFocus={onFocus} onBlur={onBlur}>
+    <div ref={rootRef} className="card panel" data-cw={isCw || undefined} data-open={open || undefined} data-playing={(open && playing) || undefined} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onFocus={onFocus} onBlur={onBlur}>
       <Surface
         to={target}
         className="card__surface"
@@ -131,6 +162,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
         {opened ? (
           <div className="panel__wide">
             <Picture className="panel__backdrop" sources={[content.backdropUrl, metahub("background", content.id), details?.backdropUrl]} />
+            {open && lingered && trailers.length ? <PanelTrailer ids={trailers} onPlaying={setPlaying} /> : null}
             <div className="panel__scrim" />
             <img className="panel__mark" src="/icon-192.png" alt="" draggable={false} />
             <Picture className="panel__logo" sources={[content.logoUrl, metahub("logo", content.id), details?.logoUrl]} fallback={<span className="panel__name clamp-2">{content.title}</span>} />
@@ -155,6 +187,11 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
           </div>
         ) : null}
       </Surface>
+      {open && playing ? (
+        <button type="button" className="panel__sound" data-spatial="skip" aria-label={sound ? "Turn the trailer's sound off" : "Turn the trailer's sound on"} title={sound ? "Sound off" : "Sound on"} onClick={() => setSound(!sound)}>
+          {sound ? <MdVolumeUp aria-hidden="true" /> : <MdVolumeOff aria-hidden="true" />}
+        </button>
+      ) : null}
       <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
         <MdMoreVert aria-hidden="true" />
       </button>

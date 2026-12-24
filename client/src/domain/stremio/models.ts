@@ -13,6 +13,9 @@ export interface StremioMetaPreview {
   imdbRating?: string | number | null;
   genres?: string[] | null;
   runtime?: string | null;
+  /** YouTube trailers; Cinemeta sends both forms. */
+  trailerStreams?: Array<{ ytId?: string | null }> | null;
+  trailers?: Array<{ source?: string | null; type?: string | null }> | null;
 }
 export interface StremioVideo {
   id: string;

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { castOf, javaHashCode, metaToContent, parseDebridTag, parseRuntimeMinutes, parseYear, previewToContent, streamToStream, videosToSeasons } from "./mapper";
+import { castOf, javaHashCode, metaToContent, parseDebridTag, parseRuntimeMinutes, parseYear, previewToContent, streamToStream, trailerIdsOf, videosToSeasons } from "./mapper";
 import { normalizeManifestUrl, resourceBase } from "./url";
 
 describe("Stremio → Content mapping (port of StremioMapper.kt)", () => {
+  it("collects a title's YouTube trailers once each, whichever way the addon lists them, and nothing that is not a YouTube id", () => {
+    expect(trailerIdsOf({ id: "tt1", type: "movie", name: "M", trailerStreams: [{ ytId: "aaaaaaaaaaa" }, { ytId: null }], trailers: [{ source: "aaaaaaaaaaa", type: "Trailer" }, { source: "bbbbbbb-_bb" }, { source: "https://evil/x" }] })).toEqual(["aaaaaaaaaaa", "bbbbbbb-_bb"]);
+    expect(trailerIdsOf({ id: "tt1", type: "movie", name: "M", trailers: "no" as never })).toEqual([]);
+  });
+
   it("maps a catalog preview", () => {
     const c = previewToContent({ id: "tt1", type: "series", name: "Show", poster: "p.jpg", releaseInfo: "2019–2023", imdbRating: "8.4", genres: ["Drama", "Sci-Fi"], runtime: "45 min" }, "addon");
     expect(c).toMatchObject({ id: "tt1", type: "TV_SHOW", title: "Show", year: 2019, rating: 8.4, runtimeMinutes: 45, providerId: "addon", posterUrl: "p.jpg", backdropUrl: "p.jpg" });

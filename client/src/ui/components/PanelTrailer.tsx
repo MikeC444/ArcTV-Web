@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from "react";
+import { useTrailerAutoplay } from "../../state/trailerAutoplay";
+
+const PLAYER = "https://www.youtube-nocookie.com";
+/** A trailer that is not playing by then is given up. */
+const GIVE_UP_MS = 7000;
+/** Many that YouTube won't play send no error: they start to load and fall back to "not started". One that stays there this long is given up at once. */
+const FELL_BACK_MS = 1200;
+const MAX_TRIES = 3;
+
+const NOT_STARTED = -1;
+const ENDED = 0;
+const PLAYING = 1;
+const PAUSED = 2;
+const LOADING = 3;
+
+/**
+ * A trailer in YouTube's own (cookie-free) player, silent, filling the box it is put in. It is only a picture: no controls, nothing to focus or click.
+ * `onPlaying(true)` comes once it really plays and `onPlaying(false)` when it ends, so that YouTube's loading, "Video unavailable" and "more videos" screens
+ * are never seen. A trailer that won't play is followed by the title's next one. The player is driven by messages, which needs none of YouTube's script in our page.
+ */
+export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPlaying: (playing: boolean) => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [over, setOver] = useState(false);
+  const id = over || attempt >= MAX_TRIES ? undefined : ids[attempt];
+  const sound = useTrailerAutoplay((s) => s.sound);
+  const setSound = useTrailerAutoplay((s) => s.setSound);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  const started = useRef(false);
+  const onPlayingRef = useRef(onPlaying);
+  onPlayingRef.current = onPlaying;
+
+  const send = (message: object) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), PLAYER);
+  const command = (func: string, ...args: unknown[]) => send({ event: "command", func, args });
+
+  useEffect(() => {
+    if (!id) return undefined;
+    started.current = false;
+    let heard = false;
+    let playing = false;
+    let loading = false;
+    let fellBack = 0;
+    // the player answers only once it has been told that someone is listening, and it may not be ready for that at first
+    const hello = window.setInterval(() => (heard ? window.clearInterval(hello) : send({ event: "listening", id: 1 })), 200);
+    const next = () => setAttempt((n) => n + 1);
+    const giveUp = window.setTimeout(next, GIVE_UP_MS);
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== PLAYER || event.source !== frame.current?.contentWindow || typeof event.data !== "string") return;
+      let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number | null };
+      try {
+        data = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      heard = true;
+      if (data.event === "onError" && !started.current) return next();
+      if (!data.info || typeof data.info !== "object") return;
+      const { playerState, currentTime } = data.info;
+      if (playerState !== undefined) {
+        playing = playerState === PLAYING;
+        window.clearTimeout(fellBack);
+        if (playerState === LOADING) loading = true;
+        else if (playerState === NOT_STARTED && loading && !started.current) fellBack = window.setTimeout(next, FELL_BACK_MS);
+      }
+      if (playing && !started.current && (currentTime ?? 0) > 0) {
+        started.current = true;
+        window.clearTimeout(giveUp);
+        command("unloadModule", "captions"); // YouTube turns them on by itself for a muted video, on top of the title's logo
+        if (soundRef.current) command("unMute");
+        onPlayingRef.current(true);
+      } else if (started.current && playerState === ENDED) {
+        setOver(true);
+      } else if (started.current && playerState === PAUSED && soundRef.current) {
+        // the browser stopped it for having sound: go on without
+        setSound(false);
+        command("playVideo");
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.clearInterval(hello);
+      window.clearTimeout(giveUp);
+      window.clearTimeout(fellBack);
+      window.removeEventListener("message", onMessage);
+      onPlayingRef.current(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    if (started.current) command(sound ? "unMute" : "mute");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sound]);
+
+  if (!id) return null;
+  const query = new URLSearchParams({ autoplay: "1", mute: "1", controls: "0", playsinline: "1", rel: "0", disablekb: "1", fs: "0", iv_load_policy: "3", enablejsapi: "1", origin: window.location.origin });
+  return (
+    <div className="panel__trailer" {...({ inert: "" } as Record<string, unknown>)}>
+      {/* YouTube refuses to play for a page that does not say which site it is, and our pages say nothing by default */}
+      <iframe key={id} ref={frame} src={`${PLAYER}/embed/${id}?${query}`} title="Trailer" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" />
+    </div>
+  );
+}

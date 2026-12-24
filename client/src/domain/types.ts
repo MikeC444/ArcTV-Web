@@ -44,6 +44,8 @@ export interface Content {
   runtimeMinutes?: number | null;
   rating?: number | null;
   genres: Genre[];
+  /** YouTube ids of its trailers, when the addon lists them. */
+  trailerIds?: string[];
   cast: CastMember[];
   director?: string | null;
   /** Why "Picked for you" chose this title, taken from what actually raised its score. Only set on that row. */

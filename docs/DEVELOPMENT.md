@@ -255,7 +255,7 @@ but won't play, the reason is in the table above (torrent-only, MKV/HEVC/Dolby a
   ranges blocked, https-only outside tests, JSON only, ≤ 2 MB, redirects re-validated, timeouts.
 * The stream relay is session-only, same-origin, GET/HEAD, media-only, SSRF-guarded like the addon proxy, and never
   forwards cookies, `Referer` or the addon's headers to a redirect target.
-* Content-Security-Policy without inline scripts, `frame-ancestors 'none'`, HSTS, per-IP rate limits, and `Referrer-Policy: same-origin`
+* Content-Security-Policy without inline scripts, `frame-src` for `www.youtube-nocookie.com` only (Home's trailers), `frame-ancestors 'none'`, HSTS, per-IP rate limits, and `Referrer-Policy: same-origin`
   (video hosts, addons and image CDNs never learn where the app is hosted).
 * Payment state is never trusted from the client — there are no payments in this product today; if added, verification
   must stay in the backend.

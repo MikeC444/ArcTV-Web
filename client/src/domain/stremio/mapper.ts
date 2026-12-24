@@ -35,6 +35,13 @@ function parseRating(value: string | number | null | undefined): number | null {
 
 const genresOf = (names: string[] | null | undefined) => (names ?? []).map((name) => ({ id: name.toLowerCase(), name }));
 
+/** The YouTube ids of a title's trailers, in the addon's order (anything that is not a YouTube id is dropped). */
+export function trailerIdsOf(meta: StremioMetaPreview): string[] {
+  const list = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : []);
+  const ids = [...list(meta.trailerStreams).map((t) => t?.ytId), ...list(meta.trailers).map((t) => t?.source)];
+  return [...new Set(ids.filter((id): id is string => typeof id === "string" && /^[\w-]{11}$/.test(id)))];
+}
+
 export function previewToContent(meta: StremioMetaPreview, providerId: string): Content {
   return {
     id: meta.id,
@@ -49,6 +56,7 @@ export function previewToContent(meta: StremioMetaPreview, providerId: string): 
     runtimeMinutes: parseRuntimeMinutes(meta.runtime),
     rating: parseRating(meta.imdbRating),
     genres: genresOf(meta.genres),
+    trailerIds: trailerIdsOf(meta),
     cast: [],
     providerId,
     seasons: [],
