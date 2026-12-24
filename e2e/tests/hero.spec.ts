@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newAccount, openSignedIn } from "./helpers";
+import { ADDON, newAccount, openSignedIn } from "./helpers";
 
 test.describe("home hero", () => {
   test("flicks through its ten titles by itself every few seconds, all of them from the Home rows", async ({ page }) => {
@@ -54,11 +54,23 @@ test.describe("home hero", () => {
     await expect(page).toHaveURL(/\/detail\//);
   });
 
-  test("the genre tiles under the card open Movies with that genre", async ({ page }) => {
-    const account = await newAccount("genretiles");
+  test("the streaming-service tiles sit right under the card, their logos above the fold, and open that service", async ({ page }) => {
+    const account = await newAccount("servicetiles");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
     await openSignedIn(page, account);
-    await page.getByRole("link", { name: "Comedy movies" }).click();
-    await expect(page).toHaveURL(/\/movies\?genre=Comedy$/);
-    await expect(page.locator(".grid .card").first()).toBeVisible();
+    await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    const netflix = page.getByRole("link", { name: "Netflix titles" });
+    await expect(netflix).toBeVisible();
+    await expect(page.locator(".home__rows .row").first()).toHaveAttribute("aria-label", "Streaming services"); // before Continue Watching
+    const card = (await page.locator(".hero").boundingBox())!;
+    expect((await netflix.boundingBox())!.y).toBeGreaterThan(card.y + card.height);
+    for (const logo of await page.locator(".row--streaming .svc__logo img").all()) {
+      await expect.poll(async () => (await logo.boundingBox())!.height).toBeGreaterThan(10);
+      const box = (await logo.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(1080);
+    }
+    await netflix.click();
+    await expect(page).toHaveURL(/\/streaming\/netflix$/);
   });
 });

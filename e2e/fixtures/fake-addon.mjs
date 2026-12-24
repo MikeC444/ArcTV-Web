@@ -124,10 +124,15 @@ const mediaLog = [];
 //                              dead     – answers every client 403
 //                              resolver – a link with no file extension that redirects to an HLS stream (what a resolver can look like)
 //   /debrid/…                a cached ("[RD+]") and a not-yet-cached ("[RD download]") debrid-style stream
+//   /services/…              catalogues named after streaming services (Netflix, Prime Video ...), so Home shows their tiles
 //   /stall/…                 one stream whose media request is accepted and then never answered (a hung debrid link)
 const extraManifest = (id, name, resources) => ({ id, name, version: "1.0.0", description: "Local test addon", resources, types: ["movie", "series"], idPrefixes: ["fx"], catalogs: [] });
 
+const SERVICES = [["nfx", "Netflix"], ["amp", "Prime Video"], ["atp", "Apple TV+"], ["hbm", "HBO Max"], ["dnp", "Disney+"], ["pmp", "Paramount+"], ["hlu", "Hulu"], ["pcp", "Peacock"]];
+
 function handleExtraAddon(p, res, cors) {
+  if (p === "/services/manifest.json") return json(res, { ...extraManifest("test.arctv.services", "Fixture Services", ["catalog", "meta"]), catalogs: SERVICES.map(([id, name]) => ({ type: "movie", id, name, extra: [{ name: "skip" }] })) }, cors), true;
+  if (/^\/services\/catalog\/movie\/[^/]+(\/[^/]+)?\.json$/.test(p)) return json(res, { metas: p.includes("skip") ? [] : MOVIES.slice(0, 20).map(preview) }, cors), true;
   let m = /^\/streamonly\/([^/]+)\/manifest\.json$/.exec(p);
   if (m) {
     const config = decodeURIComponent(m[1]);

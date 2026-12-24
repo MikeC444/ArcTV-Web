@@ -5,6 +5,7 @@ import type { Content, HomeSection } from "../../domain/types";
 import { formatRuntime } from "../../lib/format";
 import { sharpBackdrop } from "../../lib/imageSize";
 import { preloadHero } from "../../lib/preload";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { backdropColor, toCss } from "../../lib/washColor";
 import { routes } from "../../lib/routes";
 import { useHome } from "../../state/homeData";
@@ -16,7 +17,6 @@ import { useMyList } from "../../state/myList";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { ArcButton, IconButton } from "../components/Buttons";
 import { LazyRow } from "../components/LazyRow";
-import { GenreTiles } from "../components/GenreTiles";
 import { StreamingTiles } from "../components/StreamingTiles";
 import { HeroSkeleton, HomeSkeleton } from "../components/Skeletons";
 import { FullScreenError, HomeEmptyState } from "../components/States";
@@ -227,6 +227,7 @@ export function Home() {
     document.title = "Arc TV";
   }, []);
 
+  const wide = useWideLayout();
   const [wash, setWash] = useState<string | null>(null);
   const rows = state.kind === "success" ? withPicked(state.sections, picked.section) : [];
   const tilesAt = rows[0]?.style === "CONTINUE_WATCHING" ? 1 : 0;
@@ -238,11 +239,11 @@ export function Home() {
       {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onColor={setWash} />}
       <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} />
       <div className="home__rows">
-        <GenreTiles />
+        {/* the streaming-service tiles come right under the featured card; on a phone they sit above "Picked for you" (after Continue Watching when there is one) */}
+        {wide ? <StreamingTiles /> : null}
         {rows.map((section, index) => (
           <Fragment key={section.id}>
-            {/* the streaming-service tiles sit above "Picked for you" (after Continue Watching when there is one) */}
-            {index === tilesAt ? <StreamingTiles /> : null}
+            {!wide && index === tilesAt ? <StreamingTiles /> : null}
             <LazyRow section={section} eager={index < 3} />
           </Fragment>
         ))}

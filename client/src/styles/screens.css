@@ -803,9 +803,9 @@
 .admin__stat[data-warn="true"] { border: 1px solid color-mix(in srgb, #ffb74d 55%, transparent); }
 .admin__stat[data-warn="true"] .admin__statvalue { color: #ffb74d; }
 
-/* ── Home on anything wider than a phone: one large rounded card under the bar, with the genre tiles peeking in below it ──
+/* ── Home on anything wider than a phone: one large rounded card under the bar, with the streaming-service tiles peeking in below it ──
    At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons. */
-.hero__mark, .hero__chips, .hero__moreinfo.mbtn, .row--genres { display: none; }
+.hero__mark, .hero__chips, .hero__moreinfo.mbtn { display: none; }
 .hero__more { width: 100%; }
 .hero__meta span + span::before, .hero__metakind + span::before { content: "•"; margin: 0 0.65em; }
 @media (max-width: 720px) {
@@ -846,12 +846,14 @@
   .hero--card .hero__mark { display: block; position: absolute; z-index: 3; top: calc(20 * var(--dp)); left: calc(26 * var(--dp)); width: calc(38 * var(--dp)); height: auto; pointer-events: none; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.5)); }
   .hero--card .hero__dots { top: calc(22 * var(--dp)); right: calc(22 * var(--dp)); bottom: auto; }
 
-  /* the genre tiles: tall enough that their names sit in the part that shows above the fold */
-  .row--genres { display: block; padding-top: calc(20 * var(--dp)); }
-  .row--genres .row__scroller { gap: calc(14 * var(--dp)); }
-  .gtile__slot { flex: none; width: calc((100vw - 2 * var(--pad-x) - 6 * 14 * var(--dp)) / 6.4); min-width: 150px; }
-  .gtile { --tvs-radius: calc(16 * var(--dp)); --tvs-bg-image: linear-gradient(to bottom, #35353d, #1d1d22); height: calc(128 * var(--dp)); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); color: #fff; font-weight: 900; font-size: calc(22 * var(--dp)); letter-spacing: 0.04em; text-transform: uppercase; }
-  .row--genres + .row--streaming { padding-top: calc(20 * var(--dp)); }
+  /* the streaming-service tiles as a strip of boxes, about six and a half across: low enough that the whole logo shows above the fold, and no captions (the logo says it) */
+  .home .row--streaming { padding-top: calc(28 * var(--dp)); }
+  .home .row--streaming .row__scroller { gap: calc(14 * var(--dp)); }
+  .home .row--streaming .card[data-cw="true"] { width: calc((100% - 6 * 14 * var(--dp)) / 6.4); min-width: 150px; }
+  .home .row--streaming .card__surface { aspect-ratio: auto; height: calc(128 * var(--dp)); }
+  .home .row--streaming .svc__logo { padding: 0 20%; }
+  .home .row--streaming .svc__logo img { max-height: calc(56 * var(--dp)); }
+  .home .row--streaming .card__title { display: none; }
 }
 /* no pointer to hover with: the card is always open */
 @media (min-width: 721px) and (hover: none) {
