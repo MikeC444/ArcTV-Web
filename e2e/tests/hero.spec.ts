@@ -54,7 +54,7 @@ test.describe("home hero", () => {
     await expect(page).toHaveURL(/\/detail\//);
   });
 
-  test("the streaming-service tiles sit right under the card, their logos above the fold, and open that service", async ({ page }) => {
+  test("the card fills the screen; the streaming-service tiles are the first thing below it, a scroll or a DOWN away, and open that service", async ({ page }) => {
     const account = await newAccount("servicetiles");
     await account.tv.installAddon(`${ADDON}/services/manifest.json`);
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
@@ -65,11 +65,17 @@ test.describe("home hero", () => {
     await expect(page.locator(".home__rows .row").first()).toHaveAttribute("aria-label", "Streaming services"); // before Continue Watching
     const card = (await page.locator(".hero").boundingBox())!;
     expect((await netflix.boundingBox())!.y).toBeGreaterThan(card.y + card.height);
-    for (const logo of await page.locator(".row--streaming .svc__logo img").all()) {
-      await expect.poll(async () => (await logo.boundingBox())!.height).toBeGreaterThan(10);
-      const box = (await logo.boundingBox())!;
-      expect(box.y + box.height).toBeLessThan(1080);
-    }
+    const screen = page.viewportSize()!.height;
+    expect(screen - (card.y + card.height)).toBeGreaterThan(5);
+    expect(screen - (card.y + card.height)).toBeLessThan(30); // only a thin margin is left under it
+    await expect(netflix).not.toBeInViewport();
+    await page.locator(".hero__pause").focus();
+    await page.waitForTimeout(500); // the card opens
+    await page.locator(".hero").getByRole("button", { name: "More Info" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(".row--streaming .card__surface:focus")).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0); // back on the whole card
     await netflix.click();
     await expect(page).toHaveURL(/\/streaming\/netflix$/);
   });

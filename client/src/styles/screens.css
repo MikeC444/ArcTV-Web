@@ -803,7 +803,7 @@
 .admin__stat[data-warn="true"] { border: 1px solid color-mix(in srgb, #ffb74d 55%, transparent); }
 .admin__stat[data-warn="true"] .admin__statvalue { color: #ffb74d; }
 
-/* ── Home on anything wider than a phone: one large rounded card under the bar, with the streaming-service tiles peeking in below it ──
+/* ── Home on anything wider than a phone: one large rounded card that fills the screen under the bar; everything else, the streaming-service tiles first, is a scroll away ──
    At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons. */
 .hero__mark, .hero__chips, .hero__moreinfo.mbtn { display: none; }
 .hero__more { width: 100%; }
@@ -813,14 +813,14 @@
   .hero__meta .hero__metakind + span::before { content: none; }
 }
 @media (min-width: 721px) {
-  .home { --peek: calc(118 * var(--dp)); padding-top: var(--nav-h); }
+  .home { --screen: 100vh; --card-gap: calc(18 * var(--dp)); padding-top: var(--nav-h); }
   .home .home__rows { margin-top: 0; padding-top: 0; }
 
   /* the picture's colour tints the top of the page and fades out down the card */
-  .home .home__wash { top: 0; height: min(100vh, calc(var(--nav-h) + 62vw)); -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); }
+  .home .home__wash { top: 0; height: var(--screen); -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); }
   .home .home__wash[data-on="true"] { opacity: 0.34; }
 
-  .hero.hero--card { z-index: 1; margin: 0 var(--pad-x); min-height: 0; height: clamp(440px, calc(100vh - var(--nav-h) - var(--peek)), 62vw); border-radius: calc(26 * var(--dp)); background: var(--surface); isolation: isolate; box-shadow: 0 calc(18 * var(--dp)) calc(50 * var(--dp)) rgba(0, 0, 0, 0.45); }
+  .hero.hero--card { z-index: 1; margin: 0 var(--pad-x); min-height: 0; height: max(440px, calc(var(--screen) - var(--nav-h) - var(--card-gap))); border-radius: calc(26 * var(--dp)); background: var(--surface); isolation: isolate; box-shadow: 0 calc(18 * var(--dp)) calc(50 * var(--dp)) rgba(0, 0, 0, 0.45); }
   .hero--card::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; border: 2px solid rgba(255, 255, 255, 0.75); opacity: 0; pointer-events: none; transition: opacity var(--t-medium) var(--ease); }
   .hero--card[data-expanded="true"]::after { opacity: 1; }
 
@@ -846,7 +846,7 @@
   .hero--card .hero__mark { display: block; position: absolute; z-index: 3; top: calc(20 * var(--dp)); left: calc(26 * var(--dp)); width: calc(38 * var(--dp)); height: auto; pointer-events: none; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.5)); }
   .hero--card .hero__dots { top: calc(22 * var(--dp)); right: calc(22 * var(--dp)); bottom: auto; }
 
-  /* the streaming-service tiles as a strip of boxes, about six and a half across: low enough that the whole logo shows above the fold, and no captions (the logo says it) */
+  /* the streaming-service tiles as a strip of boxes, about six and a half across, with no captions (the logo says it) */
   .home .row--streaming { padding-top: calc(28 * var(--dp)); }
   .home .row--streaming .row__scroller { gap: calc(14 * var(--dp)); }
   .home .row--streaming .card[data-cw="true"] { width: calc((100% - 6 * 14 * var(--dp)) / 6.4); min-width: 150px; }
@@ -915,6 +915,8 @@
   .hero--card .hero__more { grid-template-rows: 1fr; opacity: 1; }
   .hero--card .hero__scrim-x { opacity: 1; }
 }
+/* a tablet browser's own bars come and go: the card fits the screen with them showing */
+@supports (height: 100svh) { @media (min-width: 721px) { .home { --screen: 100svh; } } }
 /* the two chips at the bottom right need room beside the buttons; where they show, the rating leaves the line of facts */
 @media (min-width: 1101px) {
   .hero--card .hero__chips { position: absolute; right: calc(26 * var(--dp)); bottom: calc(26 * var(--dp)); display: flex; gap: calc(10 * var(--dp)); }
