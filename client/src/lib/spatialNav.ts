@@ -88,6 +88,8 @@ export function focusElement(el: HTMLElement, repeat = false): void {
   el.focus({ preventScroll: true });
   // Rows are centred vertically like Home's focused-row scrolling; everything else scrolls the minimum.
   const inRow = !!el.closest(".row, .grid");
+  // Home's featured card fills the screen: moving into it brings the page back to its top, not just the button into view.
+  if (el.closest(".hero--card")) return window.scrollTo({ top: 0, behavior: repeat ? "auto" : "smooth" });
   el.scrollIntoView({ block: inRow ? "center" : "nearest", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
 }
 
