@@ -6,7 +6,7 @@ import { ContentRow } from "./ContentRow";
  * Home has ~30 rows; building every poster of every row at once froze the page (and the bottom tab bar) for seconds on a phone.
  * Rows below the first few are only built once they scroll to within a screen or two of view, and stay built after that.
  */
-export function LazyRow({ section, eager }: { section: HomeSection; eager: boolean }) {
+export function LazyRow({ section, eager, panels }: { section: HomeSection; eager: boolean; panels?: boolean }) {
   const [near, setNear] = useState(eager);
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -20,6 +20,6 @@ export function LazyRow({ section, eager }: { section: HomeSection; eager: boole
     observer.observe(el);
     return () => observer.disconnect();
   }, [near]);
-  if (near) return <ContentRow section={section} />;
+  if (near) return <ContentRow section={section} panels={panels} />;
   return <div ref={holder} className="row row--pending" aria-label={section.title} role="region" />;
 }

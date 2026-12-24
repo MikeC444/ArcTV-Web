@@ -58,6 +58,16 @@ test.describe("responsive layouts", () => {
     await expect(page).toHaveURL(/\/detail\//);
   });
 
+  test("touch: a title in one of Home's rows opens on the first tap (nothing to hover with)", async ({ page }, info) => {
+    test.skip(!info.project.name.startsWith("mobile") && !info.project.name.startsWith("tablet"), "touch devices only");
+    const account = await newAccount("hometap");
+    await openSignedIn(page, account);
+    const card = page.locator('.home__rows .row[aria-label="Popular"] .card__surface').first();
+    await card.scrollIntoViewIfNeeded();
+    await card.tap();
+    await expect(page).toHaveURL(/\/detail\//);
+  });
+
   test("touch: every poster has a menu button in its corner that opens the quick-actions menu (hidden with a mouse)", async ({ page }, info) => {
     const account = await newAccount("morebtn");
     await openSignedIn(page, account, "/movies");

@@ -58,13 +58,13 @@ export function ScrollRow({ label, className, style, contentKey, resetKey, role,
 
   return (
     <div ref={wrap} className="row scrollrow">
-      <button type="button" className="row__nav" data-side="left" data-visible={edges.left} aria-label={`Scroll ${label} left`} tabIndex={-1} onClick={() => page(-1)}>
+      <button type="button" className="row__nav" data-side="left" data-visible={edges.left} data-spatial="skip" aria-label={`Scroll ${label} left`} tabIndex={-1} onClick={() => page(-1)}>
         <MdChevronLeft />
       </button>
       <div ref={scroller} className={className} style={style} onScroll={measure} role={role} aria-label={ariaLabel} tabIndex={tabIndex}>
         {children}
       </div>
-      <button type="button" className="row__nav" data-side="right" data-visible={edges.right} aria-label={`Scroll ${label} right`} tabIndex={-1} onClick={() => page(1)}>
+      <button type="button" className="row__nav" data-side="right" data-visible={edges.right} data-spatial="skip" aria-label={`Scroll ${label} right`} tabIndex={-1} onClick={() => page(1)}>
         <MdChevronRight />
       </button>
     </div>

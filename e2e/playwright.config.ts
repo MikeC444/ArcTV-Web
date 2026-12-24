@@ -20,7 +20,7 @@ export default defineConfig({
   projects: [
     // The Firestick reference is 1920×1080 (960×540 dp @ 2x): the "desktop" project is the parity check.
     { name: "desktop-1920", use: { ...devices["Desktop Chrome"], viewport: { width: 1920, height: 1080 }, launchOptions } },
-    { name: "laptop-1366", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 }, launchOptions }, testMatch: /responsive|browse|auth/ },
+    { name: "laptop-1366", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 }, launchOptions }, testMatch: /responsive|browse|auth|home-panels/ },
     { name: "tablet-820", use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true, launchOptions }, testMatch: /responsive/ },
     { name: "mobile-390", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, launchOptions }, testMatch: /responsive|a11y/ },
   ],

@@ -86,7 +86,7 @@ test.describe("browsing", () => {
     expect(bestLabels).toContain(await cards(page).first().getAttribute("aria-label"));
   });
 
-  test("posters fit 8 across at 1920 and 7 on a laptop (fewer on narrow windows), on every tab", async ({ page }) => {
+  test("posters fit 8 across at 1920 and 7 on a laptop (fewer on narrow windows) on every tab but Home, whose panels are larger", async ({ page }) => {
     const project = test.info().project.name;
     const expected = project.startsWith("desktop") ? 8 : project.startsWith("laptop") ? 7 : project.startsWith("tablet") ? 5 : 3;
     const account = await newAccount("posters");
@@ -96,7 +96,7 @@ test.describe("browsing", () => {
     // Home: the first poster row
     await expect(page.locator(".home__rows .card:not([data-cw])").first()).toBeVisible();
     const homeRow = page.locator(".home__rows .row").filter({ has: page.locator(".card:not([data-cw])") }).first();
-    expect(await fitsAcross(homeRow.locator(".card:not([data-cw]) .card__surface"))).toBeGreaterThanOrEqual(expected);
+    expect(await fitsAcross(homeRow.locator(".card:not([data-cw]) .card__surface"))).toBe(project.startsWith("desktop") || project.startsWith("laptop") ? 5 : project.startsWith("tablet") ? 4 : 3);
 
     // Movies, TV Shows: grids with that many columns, every card inside the window
     for (const path of ["/movies", "/tv"]) {
