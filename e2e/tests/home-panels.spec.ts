@@ -125,8 +125,10 @@ test.describe("Home's rows open a title in place", () => {
     const card = popular(page).locator(".card").first();
     await card.locator(".card__surface").hover();
     await expect(card).toHaveAttribute("data-open", "true");
-    await expect(card.locator("iframe")).toHaveCount(0); // not at once: only for someone who stays
-    await expect(card).toHaveAttribute("data-playing", "true"); // the first one is refused, the second plays
+    await expect(card.locator('iframe[src*="goodxxxxxxx"]')).toHaveCount(1); // the first one is refused, the second plays
+    await page.waitForTimeout(2500);
+    await expect(card.locator(".panel__trailer")).toHaveCSS("opacity", "0"); // unseen while YouTube's pause icon is on it
+    await expect(card).toHaveAttribute("data-playing", "true");
     expect(asked).toEqual(["blockedxxxx", "goodxxxxxxx"]);
     await expect(card.locator(".panel__trailer")).toHaveCSS("opacity", "1");
     const player = page.frames().find((f) => f.url().includes("goodxxxxxxx"))!;
