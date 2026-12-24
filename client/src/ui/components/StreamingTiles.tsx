@@ -83,7 +83,8 @@ function resetTilt(event: PointerEvent<HTMLDivElement>) {
 
 /**
  * Home's "Streaming services" row, shown only while an installed addon has a catalogue for at least one service the person has not turned off
- * (Settings → Home Rows). The tiles are the size and shape of a Continue Watching card, with the logo where the picture would be.
+ * (Settings → Home Rows). On a phone the tiles are the size and shape of a Continue Watching card, with the logo where the
+ * picture would be; on anything wider they are the strip of boxes right under the featured card (see `screens.css`).
  */
 export function StreamingTiles() {
   const services = useVisibleStreamingServices();

@@ -155,7 +155,7 @@ test.describe("browsing", () => {
       const box = (await nav.boundingBox())!;
       expect(Math.abs(box.x + box.width / 2 - width / 2), "nav items are centred in the window").toBeLessThanOrEqual(2);
       const logo = (await page.locator(".topnav__logo").boundingBox())!;
-      expect(logo.x + logo.width, "the ARC TV logo stays at the left").toBeLessThan(box.x);
+      expect(logo.x, "on Home the ARC TV logo is at the right").toBeGreaterThan(box.x + box.width);
     }
     for (const name of ["Home", "Settings"]) {
       const item = nav.getByRole("link", { name });

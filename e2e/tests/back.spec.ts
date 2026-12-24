@@ -8,7 +8,7 @@ test.describe("back buttons", () => {
   test("Detail's Back returns to Home at the same scroll position and the same row swipe", async ({ page }) => {
     const account = await newAccount("backhome");
     await openSignedIn(page, account);
-    const row = page.locator(".home__rows .row__scroller").first();
+    const row = page.locator(".home__rows .row__scroller").filter({ has: page.locator(".card") }).first();
     await expect(row.locator(".card").first()).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => window.scrollTo(0, 420));
     await row.evaluate((el) => el.scrollTo({ left: 260, behavior: "instant" as ScrollBehavior }));

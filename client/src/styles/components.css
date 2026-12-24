@@ -223,6 +223,33 @@
   .navitem { font-size: 14px; padding: 8px 12px; }
 }
 
+/* Home's bar (not phones): the profile at the left, a search icon and plain links in the middle, the logo at the right, straight on the page's tint. */
+.topnav__profilecaret { display: none; }
+@media (min-width: 721px) {
+  .topnav[data-home="true"] { height: var(--nav-h); align-items: center; gap: calc(24 * var(--dp)); padding-top: 0; padding-bottom: 0; }
+  .topnav[data-home="true"] .topnav__items { align-self: center; margin: 0 auto; }
+  /* once the page is scrolled the links pass over posters, so they get their frosted pill back */
+  .topnav[data-home="true"][data-top="true"] .topnav__items { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topnav[data-home="true"] .navitem { color: #fff; }
+  .topnav[data-home="true"] .navitem[data-icon="true"] { padding-left: calc(12 * var(--dp)); padding-right: calc(12 * var(--dp)); }
+  .topnav[data-home="true"] .navitem svg { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); min-width: 20px; min-height: 20px; }
+  .topnav[data-home="true"] .navitem[data-selected="true"] { background-color: #fff; color: #08080a; }
+  .topnav[data-home="true"] .navitem[data-selected="true"]::before { content: none; }
+  /* while the featured card is open the white moves to its Play button, and Home steps back to grey */
+  body:has(.hero--card[data-expanded="true"]) .topnav[data-home="true"] .navitem[data-selected="true"] { background-color: rgba(120, 122, 132, 0.6); color: #fff; }
+  .topnav[data-home="true"] .topnav__logo { align-self: center; margin-top: 0; }
+  .topnav[data-home="true"] .topnav__profile { margin-left: 0; gap: calc(2 * var(--dp)); padding-right: 3px; border-radius: calc(10 * var(--dp)); background: none; }
+  .topnav[data-home="true"] .topnav__profile:hover { background: rgba(255, 255, 255, 0.12); }
+  .topnav[data-home="true"] .topnav__profileavatar { width: calc(44 * var(--dp)); border-radius: calc(7 * var(--dp)); }
+  .topnav[data-home="true"] .topnav__profilename { display: none; }
+  .topnav[data-home="true"] .topnav__profilecaret { display: block; width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); }
+}
+@media (min-width: 1101px) {
+  .topnav[data-home="true"] .topnav__profile { grid-column: 1; grid-row: 1; justify-self: start; }
+  .topnav[data-home="true"] .topnav__items { grid-column: 2; grid-row: 1; }
+  .topnav[data-home="true"] .topnav__logo { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+
 /* ── Content rows and cards (ContentRow.kt / ContentCard.kt) ─────────────── */
 .row { position: relative; margin-bottom: var(--row-spacing); }
 /* a row that has not been built yet keeps roughly its height so the page does not jump while scrolling */

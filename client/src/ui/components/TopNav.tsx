@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MdAnimation, MdHome, MdLiveTv, MdMovie, MdOutlineBookmarkBorder, MdSearch, MdSettings, MdTv } from "react-icons/md";
+import { MdAnimation, MdArrowDropDown, MdHome, MdLiveTv, MdMovie, MdOutlineBookmarkBorder, MdSearch, MdSettings, MdTv } from "react-icons/md";
 import { isDetailPath, NAV_ITEMS, navItems, routes } from "../../lib/routes";
 import { useHasAnime, useHasLiveTv } from "../../state/hooks";
 import { useAuth } from "../../state/auth";
@@ -37,10 +37,12 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const selected = selectedNavIndex(pathname, navList);
   // The bar slides away while scrolling down and comes back on scroll up (or at the top) (or when it takes keyboard / remote focus).
   const [scrolled, setScrolled] = useState(false);
+  const [atTop, setAtTop] = useState(true);
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
+      setAtTop(y <= 40);
       if (y <= 40) setScrolled(false);
       else if (y > last + 4) setScrolled(true); // scrolling down hides the bar
       else if (y < last - 4) setScrolled(false); // scrolling up brings it back
@@ -65,17 +67,36 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const profile = useProfiles((s) => (s.supported ? activeProfileOf(s) : undefined));
   const kids = profile?.kind === "kids";
   const items = guest ? navList.map((item) => (item.to === "/settings" ? { label: "Sign In", to: routes.auth } : item)) : kids ? navList.filter((item) => item.to !== "/settings" && item.to !== "/live") : navList;
+  // Home has its own arrangement: who is watching at the left, search as an icon before the links, the logo at the right.
+  const home = pathname === "/";
+  const ordered = home ? [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)] : items;
+  const logo = (
+    <Link to="/" className="topnav__logo tvs" aria-label="Arc TV — Home" style={{ ["--tvs-radius" as string]: "6px", ["--tvs-border" as string]: "var(--text)" }}>
+      <ArcLogo size="1em" />
+    </Link>
+  );
+  const profileLink = !guest && profile ? (
+    <Link to={routes.profiles} state={{ from: pathname }} className="topnav__profile" aria-label={`${profile.name} — switch profile`} title="Switch profile">
+      <span className="topnav__profileavatar">
+        <ProfileAvatar avatar={profile.avatar} />
+      </span>
+      <span className="topnav__profilename">{profile.name}</span>
+      {home ? <MdArrowDropDown className="topnav__profilecaret" aria-hidden="true" /> : null}
+    </Link>
+  ) : null;
   return (
-    <header className="topnav" data-transparent={transparent} data-scrolled={scrolled} role="banner">
-      <Link to="/" className="topnav__logo tvs" aria-label="Arc TV — Home" style={{ ["--tvs-radius" as string]: "6px", ["--tvs-border" as string]: "var(--text)" }}>
-        <ArcLogo size="1em" />
-      </Link>
+    <header className="topnav" data-transparent={transparent} data-home={home} data-top={atTop} data-scrolled={scrolled} role="banner">
+      {home ? profileLink : logo}
       <nav className="topnav__items hide-scroll" aria-label="Primary">
-        {items.map((item, index) => (
-          <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaCurrent={index === selected ? "page" : undefined} dataAttrs={{ selected: index === selected }}>
-            {item.label}
-          </Surface>
-        ))}
+        {ordered.map((item) => {
+          const active = item.to === navList[selected]?.to;
+          const asIcon = home && item.to === routes.search;
+          return (
+            <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaLabel={asIcon ? item.label : undefined} ariaCurrent={active ? "page" : undefined} dataAttrs={{ selected: active, icon: asIcon || undefined }}>
+              {asIcon ? <MdSearch aria-hidden="true" /> : item.label}
+            </Surface>
+          );
+        })}
       </nav>
       {guest ? (
         <Link to={routes.auth} state={{ from: pathname }} className="topnav__signin">
@@ -86,14 +107,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
           <MdSettings aria-hidden="true" />
         </Link>
       )}
-      {!guest && profile ? (
-        <Link to={routes.profiles} state={{ from: pathname }} className="topnav__profile" aria-label={`${profile.name} — switch profile`} title="Switch profile">
-          <span className="topnav__profileavatar">
-            <ProfileAvatar avatar={profile.avatar} />
-          </span>
-          <span className="topnav__profilename">{profile.name}</span>
-        </Link>
-      ) : null}
+      {home ? logo : profileLink}
       <nav className="tabbar" aria-label="Primary">
         {[...TABS.slice(0, 3), ...(hasAnime ? [ANIME_TAB] : []), ...(hasLiveTv && !kids ? [LIVE_TAB] : []), ...TABS.slice(3)].map((tab) => {
           const active = navList[selected]?.to === tab.to;

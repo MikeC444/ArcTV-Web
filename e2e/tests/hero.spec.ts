@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newAccount, openSignedIn } from "./helpers";
+import { ADDON, newAccount, openSignedIn } from "./helpers";
 
 test.describe("home hero", () => {
   test("flicks through its ten titles by itself every few seconds, all of them from the Home rows", async ({ page }) => {
@@ -24,5 +24,53 @@ test.describe("home hero", () => {
       heroTitles.push((await page.locator(".hero__content h1").first().textContent()) ?? "");
     }
     for (const title of heroTitles) expect(rowTitles.has(title), `${title} is shown in a Home row`).toBe(true);
+  });
+
+  test("the featured card shows only its title and facts until it is hovered or focused, then opens the description and buttons", async ({ page }) => {
+    const account = await newAccount("herocard");
+    await openSignedIn(page, account);
+    const hero = page.locator(".hero");
+    await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    const more = page.locator(".hero__more");
+    const height = () => more.evaluate((el) => el.getBoundingClientRect().height);
+    await page.mouse.move(960, 1060);
+    await expect.poll(height).toBeLessThan(1);
+    const cardBefore = (await hero.boundingBox())!;
+    const titleBefore = (await page.locator(".hero__content h1").first().boundingBox())!;
+
+    await page.mouse.move(1200, 500);
+    await expect.poll(height).toBeGreaterThan(100);
+    await expect(more).toHaveCSS("opacity", "1");
+    await expect(page.locator(".hero__desc")).toBeVisible();
+    expect((await page.locator(".hero__content h1").first().boundingBox())!.y).toBeLessThan(titleBefore.y - 100); // the title moved up to make room
+    expect((await hero.boundingBox())!.height).toBe(cardBefore.height); // the page below does not move
+
+    await page.mouse.move(960, 1060);
+    await expect.poll(height).toBeLessThan(1);
+    await page.locator(".hero__pause").focus(); // keyboard users get it by moving into the card
+    await expect.poll(height).toBeGreaterThan(100);
+    await page.locator(".hero").hover();
+    await page.locator(".hero").getByRole("button", { name: "More Info" }).click();
+    await expect(page).toHaveURL(/\/detail\//);
+  });
+
+  test("the streaming-service tiles sit right under the card, their logos above the fold, and open that service", async ({ page }) => {
+    const account = await newAccount("servicetiles");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
+    await openSignedIn(page, account);
+    await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    const netflix = page.getByRole("link", { name: "Netflix titles" });
+    await expect(netflix).toBeVisible();
+    await expect(page.locator(".home__rows .row").first()).toHaveAttribute("aria-label", "Streaming services"); // before Continue Watching
+    const card = (await page.locator(".hero").boundingBox())!;
+    expect((await netflix.boundingBox())!.y).toBeGreaterThan(card.y + card.height);
+    for (const logo of await page.locator(".row--streaming .svc__logo img").all()) {
+      await expect.poll(async () => (await logo.boundingBox())!.height).toBeGreaterThan(10);
+      const box = (await logo.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(1080);
+    }
+    await netflix.click();
+    await expect(page).toHaveURL(/\/streaming\/netflix$/);
   });
 });

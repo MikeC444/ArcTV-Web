@@ -26,8 +26,10 @@ function SkeletonRow({ cards = 10 }: { cards?: number }) {
 
 export function HomeSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading">
-      <Shimmer height="min(520px, 62vh)" radius="0" />
+    <div className="home" aria-busy="true" aria-label="Loading">
+      <div className="hero hero--card">
+        <Shimmer height="100%" radius="0" style={{ position: "absolute", inset: 0 }} />
+      </div>
       <div style={{ height: dp(32) }} />
       {[0, 1, 2].map((i) => (
         <SkeletonRow key={i} />
@@ -38,7 +40,7 @@ export function HomeSkeleton() {
 
 /** The hero's place on Home while it has no title yet (the addons are still answering): a grey block the hero's height, so the rows below do not jump down when it arrives. */
 export const HeroSkeleton = () => (
-  <div className="hero" aria-busy="true" aria-label="Loading">
+  <div className="hero hero--card" aria-busy="true" aria-label="Loading">
     <Shimmer height="100%" radius="0" style={{ position: "absolute", inset: 0 }} />
   </div>
 );
