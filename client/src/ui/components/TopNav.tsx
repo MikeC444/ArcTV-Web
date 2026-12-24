@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MdAnimation, MdArrowDropDown, MdHome, MdLiveTv, MdMovie, MdOutlineBookmarkBorder, MdSearch, MdSettings, MdTv } from "react-icons/md";
 import { isDetailPath, NAV_ITEMS, navItems, routes } from "../../lib/routes";
@@ -27,6 +27,50 @@ const TABS = [
 
 const ANIME_TAB = { label: "Anime", to: "/anime", icon: MdAnimation } as const;
 const LIVE_TAB = { label: "Live TV", to: "/live", icon: MdLiveTv } as const;
+
+/**
+ * The white pill on the current link. It lies over the links and carries a black copy of each of them, held still while the pill moves, so a name turns
+ * black exactly where the white has reached it. It is one element that slides from link to link, so it is placed by hand: gliding when the page changes,
+ * and at once when the bar itself changes under it (the window resized, a font arrived, a link was added).
+ */
+function useSlidingPill(selectedTo: string | undefined, links: string) {
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  const last = useRef<{ to?: string; at: string }>({ at: "" });
+  useLayoutEffect(() => {
+    const bar = nav.current;
+    const el = pill.current;
+    if (!bar || !el) return undefined;
+    const place = () => {
+      const link = bar.querySelector<HTMLElement>('.navitem[data-selected="true"]');
+      const box = (of: HTMLElement) => `${of.offsetLeft} ${of.offsetTop} ${of.offsetWidth} ${of.offsetHeight}`;
+      const items = Array.from(bar.querySelectorAll<HTMLElement>(".navitem"));
+      const copies = el.firstElementChild as HTMLElement;
+      items.forEach((of, i) => {
+        const copy = copies.children[i] as HTMLElement | undefined;
+        if (copy) Object.assign(copy.style, { left: `${of.offsetLeft}px`, top: `${of.offsetTop}px`, width: `${of.offsetWidth}px`, height: `${of.offsetHeight}px` });
+      });
+      const at = link ? box(link) : "";
+      if (at === last.current.at) return;
+      const slide = last.current.at !== "" && at !== "" && last.current.to !== selectedTo;
+      last.current = { to: selectedTo, at };
+      el.hidden = !link;
+      if (!link) return;
+      el.dataset.slide = String(slide);
+      el.style.width = `${link.offsetWidth}px`;
+      el.style.height = `${link.offsetHeight}px`;
+      el.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
+      copies.style.transform = `translate(${-link.offsetLeft}px, ${-link.offsetTop}px)`;
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(place);
+    observer.observe(bar);
+    bar.querySelectorAll(".navitem").forEach((link) => observer.observe(link));
+    return () => observer.disconnect();
+  }, [selectedTo, links]);
+  return { nav, pill };
+}
 
 /** ui/home/TopNavBar.kt — who is watching, the links and the logo over a fade scrim (translucent over Home's hero). */
 export function TopNav({ transparent = false }: { transparent?: boolean }) {
@@ -69,6 +113,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const items = guest ? navList.map((item) => (item.to === "/settings" ? { label: "Sign In", to: routes.auth } : item)) : kids ? navList.filter((item) => item.to !== "/settings" && item.to !== "/live") : navList;
   // the same on every page: who is watching at the left, search as an icon before the links, the logo at the right
   const ordered = [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)];
+  const { nav, pill } = useSlidingPill(navList[selected]?.to, ordered.map((item) => item.label).join());
   const logo = (
     <Link to="/" className="topnav__logo tvs" aria-label="Arc TV — Home" style={{ ["--tvs-radius" as string]: "6px", ["--tvs-border" as string]: "var(--text)" }}>
       <ArcLogo size="1em" />
@@ -86,16 +131,23 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   return (
     <header className="topnav" data-transparent={transparent} data-top={atTop} data-scrolled={scrolled} role="banner">
       {profileLink}
-      <nav className="topnav__items hide-scroll" aria-label="Primary">
+      <nav ref={nav} className="topnav__items hide-scroll" aria-label="Primary">
         {ordered.map((item) => {
           const active = item.to === navList[selected]?.to;
           const asIcon = item.to === routes.search;
           return (
-            <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaLabel={asIcon ? item.label : undefined} ariaCurrent={active ? "page" : undefined} dataAttrs={{ selected: active, icon: asIcon || undefined }}>
+            <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaLabel={asIcon ? item.label : undefined} ariaCurrent={active ? "page" : undefined} dataAttrs={{ selected: active, icon: asIcon || undefined, label: asIcon ? undefined : item.label }}>
               {asIcon ? <MdSearch aria-hidden="true" /> : item.label}
             </Surface>
           );
         })}
+        <span ref={pill} className="topnav__pill" aria-hidden="true" hidden>
+          <span className="topnav__copies">
+            {ordered.map((item) => (
+              <span key={item.label}>{item.to === routes.search ? <MdSearch /> : item.label}</span>
+            ))}
+          </span>
+        </span>
       </nav>
       {guest ? (
         <Link to={routes.auth} state={{ from: pathname }} className="topnav__signin">

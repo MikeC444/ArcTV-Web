@@ -302,15 +302,22 @@ test.describe("browsing", () => {
     await openSignedIn(page, account);
     const nav = page.getByRole("navigation", { name: "Primary" });
     await expect(page.locator(".hero__content h1").first()).toBeVisible();
-    const bar = () => page.evaluate(() => Array.from(document.querySelectorAll(".topnav .navitem, .topnav__logo, .topnav__profile")).map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute("aria-label") ?? el.textContent, Math.round(r.y), Math.round(r.height)]; }));
+    const bar = () => page.evaluate(() => Array.from(document.querySelectorAll(".topnav .navitem, .topnav__logo, .topnav__profile")).map((el) => { const r = el.getBoundingClientRect(); return { name: el.getAttribute("aria-label") ?? el.textContent, box: [r.x, r.y, r.width, r.height] }; }));
     const home = await bar();
+    await page.evaluate(() => { const w = window as unknown as { slides: number }; w.slides = 0; document.querySelector(".topnav__pill")!.addEventListener("transitionrun", (e) => { if ((e as TransitionEvent).propertyName === "transform" && e.target === e.currentTarget) w.slides += 1; }); });
     for (const name of ["Movies", "TV Shows", "My List", "Settings", "Search"]) {
       await nav.getByRole("link", { name }).click();
       const item = nav.getByRole("link", { name });
       await expect(item).toHaveAttribute("aria-current", "page");
-      await expect.poll(() => item.evaluate((el) => getComputedStyle(el).backgroundColor), name).toBe("rgb(255, 255, 255)");
-      expect(await bar(), name).toEqual(home);
+      // the white pill has slid to it
+      const pill = page.locator(".topnav__pill");
+      await expect(pill).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect.poll(async () => { const [a, b] = [(await item.boundingBox())!, (await pill.boundingBox())!]; return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)); }, name).toBeLessThan(1.5);
+      const now = await bar();
+      expect(now.map((el) => el.name), name).toEqual(home.map((el) => el.name));
+      now.forEach((el, i) => el.box.forEach((v, k) => expect(Math.abs(v - home[i]!.box[k]!), `${name}: ${el.name}`).toBeLessThan(0.5)));
     }
+    expect(await page.evaluate(() => (window as unknown as { slides: number }).slides)).toBe(5); // it slid each time, instead of jumping
   });
 
   test("the right-click menu fits its box on a big screen (no sideways scrollbar), however its rows are hovered", async ({ page }) => {
