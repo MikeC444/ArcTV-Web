@@ -11,3 +11,9 @@ export function sharpBackdrop(url: string | null | undefined): string | null {
     .replace(/(\/background\/)(?:small|medium)(\/)/i, "$1large$2")
     .replace(/(\/t\/p\/)w(?:300|500|780|1280)(\/)/i, "$1original$2");
 }
+
+/** The same for a poster shown larger than a list thumbnail: Metahub's "small" (300 wide) and TMDB's w92…w342 become about 500 wide. The caller falls back to the original address. */
+export function sharpPoster(url: string | null | undefined): string | null {
+  if (!url) return null;
+  return url.replace(/(\/poster\/)small(\/)/i, "$1medium$2").replace(/(\/t\/p\/)w(?:92|154|185|342)(\/)/i, "$1w500$2");
+}

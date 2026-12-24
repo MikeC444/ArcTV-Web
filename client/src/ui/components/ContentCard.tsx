@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MdCheck, MdMoreVert } from "react-icons/md";
-import { routes } from "../../lib/routes";
-import { useAuth } from "../../state/auth";
-import { findLastStreamId } from "../../state/lastSource";
 import { useCardMenu } from "../../state/cardMenu";
+import { useCardTarget } from "../../state/cardTarget";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { useTitleLogo } from "../../state/titleLogo";
 import type { Content, RowStyle } from "../../domain/types";
@@ -67,16 +65,8 @@ export function ContentCard({ content, style = "STANDARD", autoFocus, to, badge,
   const image = isCw ? content.backdropUrl : wide ? content.backdropUrl ?? content.posterUrl : content.posterUrl;
   const progress = content.watchProgress;
   const fraction = progress && progress.durationMs > 0 ? Math.min(1, Math.max(0, progress.positionMs / progress.durationMs)) : 0;
-  const providerId = content.providerId ?? "";
-  const userId = useAuth((s) => s.user?.id);
-  let resumeTarget: string | undefined;
-  if (isCw && providerId) {
-    const season = progress?.seasonNumber ?? null;
-    const episode = progress?.episodeNumber ?? null;
-    const last = userId ? findLastStreamId(userId, providerId, content.id, content.type, season, episode) : null;
-    resumeTarget = last ? routes.player(providerId, content.type, content.id, season, episode, last) : routes.sources(providerId, content.type, content.id, season, episode);
-  }
-  const target = to ?? resumeTarget ?? (providerId ? routes.detail(providerId, content.type, content.id, content.title) : undefined);
+  const ownTarget = useCardTarget(content, isCw);
+  const target = to ?? ownTarget;
 
   return (
     <div ref={rootRef} className="card" data-cw={isCw || undefined} data-wide={wide || undefined} onPointerEnter={isCw ? undefined : tiltToward} onPointerMove={isCw ? undefined : tiltToward} onPointerLeave={isCw ? undefined : resetTilt}>

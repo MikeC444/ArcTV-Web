@@ -244,7 +244,7 @@ export function Home() {
         {rows.map((section, index) => (
           <Fragment key={section.id}>
             {!wide && index === tilesAt ? <StreamingTiles /> : null}
-            <LazyRow section={section} eager={index < 3} />
+            <LazyRow section={section} eager={index < 3} panels={wide} />
           </Fragment>
         ))}
       </div>

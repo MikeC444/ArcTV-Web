@@ -49,7 +49,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(await page.locator(".navitem").first().evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius)), 8 * DP);
   });
 
-  test("Home: hero height, hero buttons, poster rows of 8 (HeroSection.kt, ContentRow.kt, ContentCard.kt)", async ({ page }) => {
+  test("Home: hero height, hero buttons, rows of tall panels (HeroSection.kt, ContentRow.kt, ContentCard.kt)", async ({ page }) => {
     const account = await newAccount("parity-home");
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
     await openSignedIn(page, account);
@@ -66,24 +66,21 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(await page.locator(".hero__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().width), 52 * 1.2 * DP);
     near((await page.locator(".hero__actions").boundingBox())!.x, (56 + 36) * DP, 2); // left-aligned inside the card
 
-    // deliberately NOT the TV's 168dp × 0.75 posters: the web shows 8 across at 1920 (--poster-cols), with 10dp gaps
+    // Home's rows are tall panels, about five and a half across (.home's own --poster-cols), with 14dp gaps and no captions; Continue Watching has the same ones
     const poster = page.locator(".home__rows .card:not([data-cw]) .card__surface").first();
     const box = (await poster.boundingBox())!;
-    const slot = (1920 - 2 * 56 * DP - 7 * 10 * DP) / 8;
+    const slot = (1920 - 2 * 56 * DP - 4.6 * 14 * DP) / 5.6;
     near(box.width, slot, 1.5);
     near(box.height / box.width, 1.5, 0.01); // 2 : 3 poster
-    near(await poster.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius)), 10 * DP); // CardCornerRadius
+    near(await poster.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius)), 12 * DP);
     const cw = (await page.locator('.home__rows .card[data-cw="true"] .card__surface').first().boundingBox())!;
-    near(cw.width, 1.65 * slot + 0.65 * 10 * DP, 1.5); // Continue Watching: 1.65 poster columns wide
-    near(cw.width / cw.height, 16 / 9, 0.02);
-    const firstRow = page.locator(".home__rows .row").filter({ has: page.locator(".card:not([data-cw])") }).first();
-    const fullyInView = await firstRow.locator(".card:not([data-cw]) .card__surface").evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().right <= window.innerWidth).length);
-    expect(fullyInView).toBeGreaterThanOrEqual(8);
+    near(cw.width, slot, 1.5);
+    near(cw.height, box.height, 1.5);
     const title = page.locator(".home__rows .row__title").first();
-    near(await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 20 * DP); // headlineSmall 20.sp
+    near(await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 22 * DP);
     expect(await title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
     const second = (await page.locator(".home__rows .card:not([data-cw]) .card__surface").nth(1).boundingBox())!;
-    near(second.x - (box.x + box.width), 10 * DP); // --poster-gap
+    near(second.x - (box.x + box.width), 14 * DP); // --poster-gap on Home
     // rows start 56dp from the left screen edge
     near(box.x, 56 * DP, 2);
   });
