@@ -42,6 +42,7 @@ test.describe("browsing without an account", () => {
     await browseAsGuest(page);
     await page.goto("/");
     await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    await page.locator(".hero").hover(); // opens the card's buttons
     await page.getByRole("button", { name: "Play" }).first().click();
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page.getByRole("button", { name: "Log In" })).toBeVisible();
@@ -63,6 +64,7 @@ test.describe("browsing without an account", () => {
 
     await page.goto("/");
     await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    await page.locator(".hero").hover(); // opens the card's buttons
     await page.getByRole("button", { name: "Add to My List" }).first().click();
     await expect(page).toHaveURL(/\/auth$/);
   });

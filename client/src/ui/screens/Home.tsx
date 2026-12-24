@@ -16,6 +16,7 @@ import { useMyList } from "../../state/myList";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { ArcButton, IconButton } from "../components/Buttons";
 import { LazyRow } from "../components/LazyRow";
+import { GenreTiles } from "../components/GenreTiles";
 import { StreamingTiles } from "../components/StreamingTiles";
 import { HeroSkeleton, HomeSkeleton } from "../components/Skeletons";
 import { FullScreenError, HomeEmptyState } from "../components/States";
@@ -26,7 +27,11 @@ const HERO_SLIDE_MS = 650;
 /** The next title slides in from the right (and the old one out to the left); picking an EARLIER title with the dots slides the other way. */
 type Leaving = { index: number; dir: "next" | "prev" };
 
-/** ui/home/HeroSection.kt — rotating full-bleed featured title with Ken-Burns backdrop and Play / + / Info. The dots at the bottom jump to a title. */
+/**
+ * ui/home/HeroSection.kt — the rotating featured title. On anything wider than a phone it is one large rounded card that at rest shows only the
+ * title and a line of facts; hovering it (or moving keyboard focus into it) opens the description and the buttons. Touch screens, which cannot
+ * hover, always show them. Phones keep the full-width poster hero. The dots jump to a title.
+ */
 function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | null) => void }) {
   const navigate = useNavigate();
   const saved = useSavedIds();
@@ -87,7 +92,14 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
   const slide = (item: Content, anim: string | undefined, isCurrent: boolean) => {
     const providerId = item.providerId;
     const isSaved = saved.has(item.id);
-    const meta = [item.year, item.ageRating, item.runtimeMinutes ? formatRuntime(item.runtimeMinutes) : null, item.rating != null ? `★ ${item.rating.toFixed(1)}` : null].filter(Boolean);
+    const rating = item.rating != null ? item.rating.toFixed(1) : null;
+    const facts = [item.year, item.ageRating, item.runtimeMinutes ? formatRuntime(item.runtimeMinutes) : null].filter(Boolean);
+    const genre = item.genres[0]?.name;
+    const openDetail = () => {
+      if (!providerId) return;
+      stashDetailPreview(item);
+      navigate(routes.detail(providerId, item.type, item.id, item.title));
+    };
     // the slide on its way out is only a picture: hidden from assistive tech and not interactive
     const passive = isCurrent ? {} : ({ "aria-hidden": true, inert: "" } as Record<string, unknown>);
     return (
@@ -105,41 +117,55 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
           ) : (
             <h1 className="t-display-md hero-shadow clamp-2">{item.title}</h1>
           )}
-          {meta.length ? <p className="hero__meta hero-shadow">{meta.join("   •   ")}</p> : null}
+          <p className="hero__meta hero-shadow">
+            {/* phones have a genre line of their own, and the wide card shows the rating as a chip (see the CSS) */}
+            <span className="hero__metakind">{[item.type === "TV_SHOW" ? "Show" : "Movie", genre].filter(Boolean).map((part) => <span key={part}>{part}</span>)}</span>
+            {facts.map((part) => <span key={part}>{part}</span>)}
+            {rating ? <span className="hero__metarating">{`★ ${rating}`}</span> : null}
+          </p>
           {item.genres.length ? <p className="hero__genres hero-shadow">{item.genres.map((g) => g.name).join("  ·  ")}</p> : null}
-          {item.description ? <p className="hero__desc hero-shadow clamp-3">{item.description}</p> : null}
-          <div className="hero__actions">
-            <ArcButton text="Play" icon={<MdPlayArrow />} variant="light" dataAttrs={isCurrent ? { autofocus: true } : undefined} onClick={() => providerId && navigate(routes.sources(providerId, item.type, item.id))} />
-            <ArcButton
-              text="Trailer"
-              icon={<MdTheaters />}
-              className="hero__trailer"
-              disabled={isCurrent && signedIn && trailer.kind !== "found"}
-              title={isCurrent && signedIn && trailer.kind === "notFound" ? "No trailer found for this title" : undefined}
-              onClick={() => openTrailer(trailer.kind === "found" ? trailer.value : null)}
-            />
-            <span className="hero__act" data-act="list">
-              <IconButton icon={isSaved ? <MdCheck /> : <MdAdd />} label={isSaved ? "Remove from My List" : "Add to My List"} onClick={() => toggle(item)} />
-              <span className="hero__actlabel" aria-hidden="true">
-                My List
-              </span>
-            </span>
-            <span className="hero__act" data-act="info">
-              <IconButton
-                icon={<MdInfo />}
-                label="More Info"
-                onClick={() => {
-                  if (!providerId) return;
-                  stashDetailPreview(item);
-                  navigate(routes.detail(providerId, item.type, item.id, item.title));
-                }}
-              />
-              <span className="hero__actlabel" aria-hidden="true">
-                Info
-              </span>
-            </span>
+          <div className="hero__more">
+            <div className="hero__moreclip">
+              <div className="hero__morepad">
+                {item.description ? <p className="hero__desc hero-shadow clamp-3">{item.description}</p> : null}
+                <div className="hero__actions">
+                  <ArcButton text="Play" icon={<MdPlayArrow />} variant="light" dataAttrs={isCurrent ? { autofocus: true } : undefined} onClick={() => providerId && navigate(routes.sources(providerId, item.type, item.id))} />
+                  <ArcButton text="More Info" icon={null} className="hero__moreinfo" onClick={openDetail} />
+                  <ArcButton
+                    text="Trailer"
+                    icon={<MdTheaters />}
+                    className="hero__trailer"
+                    disabled={isCurrent && signedIn && trailer.kind !== "found"}
+                    title={isCurrent && signedIn && trailer.kind === "notFound" ? "No trailer found for this title" : undefined}
+                    onClick={() => openTrailer(trailer.kind === "found" ? trailer.value : null)}
+                  />
+                  <span className="hero__act" data-act="list">
+                    <IconButton icon={isSaved ? <MdCheck /> : <MdAdd />} label={isSaved ? "Remove from My List" : "Add to My List"} onClick={() => toggle(item)} />
+                    <span className="hero__actlabel" aria-hidden="true">
+                      My List
+                    </span>
+                  </span>
+                  <span className="hero__act" data-act="info">
+                    <IconButton
+                      icon={<MdInfo />}
+                      label="More Info"
+                      onClick={openDetail}
+                    />
+                    <span className="hero__actlabel" aria-hidden="true">
+                      Info
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+        {genre || rating ? (
+          <div className="hero__chips">
+            {genre ? <span className="hero__chip"><span aria-hidden="true">🍿</span> In the mood for {genre}?</span> : null}
+            {rating ? <span className="hero__chip"><span aria-hidden="true">⭐</span> {rating} on IMDb</span> : null}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -147,7 +173,8 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
   const leavingItem = leaving ? items[leaving.index] : undefined;
   return (
     <section
-      className="hero"
+      className="hero hero--card"
+      data-expanded={engaged}
       aria-label="Featured"
       onMouseEnter={() => setEngaged(true)}
       onMouseLeave={() => setEngaged(false)}
@@ -171,6 +198,7 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
     >
       {leaving && leavingItem ? slide(leavingItem, `out-${leaving.dir}`, false) : null}
       {slide(current, leaving ? `in-${dir}` : undefined, true)}
+      <img className="hero__mark" src="/icon-192.png" alt="" draggable={false} />
       {items.length > 1 ? (
         <div className="hero__dots" role="group" aria-label="Featured titles">
           <button type="button" className="hero__pause" aria-label={paused ? "Start the automatic slide show" : "Pause the automatic slide show"} onClick={() => setPaused((p) => !p)}>
@@ -210,6 +238,7 @@ export function Home() {
       {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onColor={setWash} />}
       <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} />
       <div className="home__rows">
+        <GenreTiles />
         {rows.map((section, index) => (
           <Fragment key={section.id}>
             {/* the streaming-service tiles sit above "Picked for you" (after Continue Watching when there is one) */}

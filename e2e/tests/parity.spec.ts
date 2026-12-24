@@ -43,7 +43,8 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     expect(await logo.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("900"); // FontWeight.Black
     near(await page.locator(".topnav").evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft)), 56 * DP); // ScreenPaddingHorizontal
     const items = await page.locator(".navitem").allTextContents();
-    expect(items).toEqual(["Home", "Movies", "TV Shows", "Search", "My List", "Settings"]);
+    expect(items).toEqual(["", "Home", "Movies", "TV Shows", "My List", "Settings"]); // on Home, Search is an icon before the links
+    await expect(page.locator(".navitem").first()).toHaveAttribute("aria-label", "Search");
     near(await page.locator(".navitem").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 17 * DP); // labelMedium 13.sp on the TV, larger on a desktop window
     near(await page.locator(".navitem").first().evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius)), 8 * DP);
   });
@@ -52,16 +53,20 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     const account = await newAccount("parity-home");
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
     await openSignedIn(page, account);
-    await expect(page.locator(".hero")).toBeVisible();
-    near(await page.locator(".hero").evaluate((el) => el.getBoundingClientRect().height), 0.74 * 1080, 2); // the TV uses screenHeight × 0.82; shorter here so Continue Watching shows above the fold
+    await expect(page.locator(".hero__content h1")).toBeVisible();
+    // one large card inside the page margins, leaving room for the genre tiles to peek in below it
+    const heroBox = (await page.locator(".hero").boundingBox())!;
+    near(heroBox.x, 56 * DP, 1.5);
+    near(heroBox.width, 1920 - 2 * 56 * DP, 2);
+    const tile = (await page.locator(".gtile").first().boundingBox())!;
+    expect(tile.y).toBeGreaterThan(heroBox.y + heroBox.height);
+    expect(tile.y + tile.height / 2, "the genre names show above the fold").toBeLessThan(1080 - 20);
+    await page.locator(".hero").hover(); // opens the description and the buttons
+    await page.waitForTimeout(600);
     const play = page.locator(".hero__actions .mbtn").first();
     near(await play.evaluate((el) => el.getBoundingClientRect().height), 52 * 1.2 * DP); // button height × the desktop hero button scale
     near(await page.locator(".hero__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().width), 52 * 1.2 * DP);
-    // the logo / title, details and buttons sit in the vertical middle of the hero photo, left-aligned
-    const contentBox = (await page.locator(".hero__content").boundingBox())!;
-    const heroBox = (await page.locator(".hero").boundingBox())!;
-    near(contentBox.y + contentBox.height / 2, heroBox.y + heroBox.height / 2, 2);
-    near((await page.locator(".hero__actions").boundingBox())!.x, 56 * DP, 2); // left-aligned with the page margin, like the rows
+    near((await page.locator(".hero__actions").boundingBox())!.x, (56 + 36) * DP, 2); // left-aligned inside the card
 
     // deliberately NOT the TV's 168dp × 0.75 posters: the web shows 8 across at 1920 (--poster-cols), with 10dp gaps
     const poster = page.locator(".home__rows .card:not([data-cw]) .card__surface").first();
@@ -73,7 +78,6 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     const cw = (await page.locator('.home__rows .card[data-cw="true"] .card__surface').first().boundingBox())!;
     near(cw.width, 1.65 * slot + 0.65 * 10 * DP, 1.5); // Continue Watching: 1.65 poster columns wide
     near(cw.width / cw.height, 16 / 9, 0.02);
-    expect(cw.y + cw.height, "Continue Watching is fully above the fold at 1920 × 1080").toBeLessThanOrEqual(1080);
     const firstRow = page.locator(".home__rows .row").filter({ has: page.locator(".card:not([data-cw])") }).first();
     const fullyInView = await firstRow.locator(".card:not([data-cw]) .card__surface").evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().right <= window.innerWidth).length);
     expect(fullyInView).toBeGreaterThanOrEqual(8);
@@ -100,7 +104,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(await page.locator(".page__title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 40 * DP); // displayMedium
   });
 
-  test("Detail hero matches the Home hero: same layout (centred block), same type and button sizes", async ({ page }) => {
+  test("Detail hero matches the Home hero: same type and button sizes", async ({ page }) => {
     const account = await newAccount("parity-detail");
     await openSignedIn(page, account);
     await expect(page.locator(".hero__content h1")).toBeVisible();
@@ -112,7 +116,6 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
       desc: await size(".hero__desc"),
       button: await page.locator(".hero__actions .mbtn").first().evaluate((el) => el.getBoundingClientRect().height),
       round: await page.locator(".hero__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().height),
-      height: await page.locator(".hero").evaluate((el) => el.getBoundingClientRect().height),
     };
     for (const path of ["/detail/test.arctv.fixture/MOVIE/fxm1", "/detail/test.arctv.fixture/TV_SHOW/fxs1"]) {
       await page.goto(path);
@@ -123,10 +126,10 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
       near(await size(".detail__desc"), home.desc, 0.6);
       near(await page.locator(".detail__actions .mbtn").first().evaluate((el) => el.getBoundingClientRect().height), home.button, 0.6);
       near(await page.locator(".detail__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().height), home.round, 0.6);
-      near(await page.locator(".detail__hero").evaluate((el) => el.getBoundingClientRect().height), home.height, 1);
+      near(await page.locator(".detail__hero").evaluate((el) => el.getBoundingClientRect().height), 0.74 * 1080, 2);
       const col = (await page.locator(".detail__col").boundingBox())!;
       const hero = (await page.locator(".detail__hero").boundingBox())!;
-      near(col.y + col.height / 2, hero.y + hero.height / 2, 2); // a block centred on the photo, like the Home hero
+      near(col.y + col.height / 2, hero.y + hero.height / 2, 2); // a block centred on the photo
     }
   });
 

@@ -25,4 +25,40 @@ test.describe("home hero", () => {
     }
     for (const title of heroTitles) expect(rowTitles.has(title), `${title} is shown in a Home row`).toBe(true);
   });
+
+  test("the featured card shows only its title and facts until it is hovered or focused, then opens the description and buttons", async ({ page }) => {
+    const account = await newAccount("herocard");
+    await openSignedIn(page, account);
+    const hero = page.locator(".hero");
+    await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    const more = page.locator(".hero__more");
+    const height = () => more.evaluate((el) => el.getBoundingClientRect().height);
+    await page.mouse.move(960, 1060);
+    await expect.poll(height).toBeLessThan(1);
+    const cardBefore = (await hero.boundingBox())!;
+    const titleBefore = (await page.locator(".hero__content h1").first().boundingBox())!;
+
+    await page.mouse.move(1200, 500);
+    await expect.poll(height).toBeGreaterThan(100);
+    await expect(more).toHaveCSS("opacity", "1");
+    await expect(page.locator(".hero__desc")).toBeVisible();
+    expect((await page.locator(".hero__content h1").first().boundingBox())!.y).toBeLessThan(titleBefore.y - 100); // the title moved up to make room
+    expect((await hero.boundingBox())!.height).toBe(cardBefore.height); // the page below does not move
+
+    await page.mouse.move(960, 1060);
+    await expect.poll(height).toBeLessThan(1);
+    await page.locator(".hero__pause").focus(); // keyboard users get it by moving into the card
+    await expect.poll(height).toBeGreaterThan(100);
+    await page.locator(".hero").hover();
+    await page.locator(".hero").getByRole("button", { name: "More Info" }).click();
+    await expect(page).toHaveURL(/\/detail\//);
+  });
+
+  test("the genre tiles under the card open Movies with that genre", async ({ page }) => {
+    const account = await newAccount("genretiles");
+    await openSignedIn(page, account);
+    await page.getByRole("link", { name: "Comedy movies" }).click();
+    await expect(page).toHaveURL(/\/movies\?genre=Comedy$/);
+    await expect(page.locator(".grid .card").first()).toBeVisible();
+  });
 });
