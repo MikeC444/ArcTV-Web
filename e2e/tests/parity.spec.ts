@@ -54,11 +54,11 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
     await openSignedIn(page, account);
     await expect(page.locator(".hero__content h1")).toBeVisible();
-    // one large card inside the page margins that fills the screen under the bar
+    // one large card inside the page margins, leaving room for what follows (the streaming-service tiles, when there are any) to peek in below it
     const heroBox = (await page.locator(".hero").boundingBox())!;
     near(heroBox.x, 56 * DP, 1.5);
     near(heroBox.width, 1920 - 2 * 56 * DP, 2);
-    near(heroBox.y + heroBox.height, 1080 - 18 * DP, 2);
+    near(heroBox.y + heroBox.height, 1080 - 118 * DP, 2);
     await page.locator(".hero").hover(); // opens the description and the buttons
     await page.waitForTimeout(600);
     const play = page.locator(".hero__actions .mbtn").first();
