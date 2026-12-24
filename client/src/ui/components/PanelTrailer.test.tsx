@@ -47,10 +47,25 @@ describe("PanelTrailer", () => {
     report({ event: "infoDelivery", info: { playerState: 1 } });
     expect(onPlaying).not.toHaveBeenCalled();
     report({ event: "infoDelivery", info: { currentTime: 0.2 } });
+    act(() => void vi.advanceTimersByTime(3900));
+    expect(onPlaying).not.toHaveBeenCalled(); // YouTube's pause icon is still on it
+    act(() => void vi.advanceTimersByTime(100));
     expect(onPlaying).toHaveBeenLastCalledWith(true);
     report({ event: "infoDelivery", info: { playerState: 0 } });
     expect(onPlaying).toHaveBeenLastCalledWith(false);
     expect(frame()).toBeNull();
+  });
+
+  it("waits out YouTube's icon again when the trailer stalls before it was shown", () => {
+    report({ event: "infoDelivery", info: { playerState: 1, currentTime: 0.2 } });
+    act(() => void vi.advanceTimersByTime(3000));
+    report({ event: "infoDelivery", info: { playerState: 3 } });
+    act(() => void vi.advanceTimersByTime(3000));
+    report({ event: "infoDelivery", info: { playerState: 1 } });
+    act(() => void vi.advanceTimersByTime(3900));
+    expect(onPlaying).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(100));
+    expect(onPlaying).toHaveBeenLastCalledWith(true);
   });
 
   it("goes on to the next trailer when one is refused or stays silent, then stops", () => {
@@ -78,6 +93,7 @@ describe("PanelTrailer", () => {
 
   it("turns the sound on when asked, and goes on without it when the browser stops the video for that", () => {
     report({ event: "infoDelivery", info: { playerState: 1, currentTime: 1 } });
+    act(() => void vi.advanceTimersByTime(4000));
     act(() => useTrailerAutoplay.getState().setSound(true));
     expect(sent.some((m) => m.includes("unMute"))).toBe(true);
     report({ event: "infoDelivery", info: { playerState: 2 } });

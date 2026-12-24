@@ -17,8 +17,8 @@ import { Surface } from "./Surface";
 const OPEN_MS = 220;
 const OPEN_NEXT_MS = 70;
 const CLOSE_MS = 160;
-/** How long a panel stays open before its trailer is fetched; with YouTube's own start-up it is on screen a second or two later. */
-const TRAILER_MS = 500;
+/** How long a panel stays open before its trailer is fetched, unseen at first (see PanelTrailer): it is on screen about five seconds later. */
+const TRAILER_MS = 200;
 
 /** "2h 7m", and "46m" rather than "0h 46m". */
 const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
