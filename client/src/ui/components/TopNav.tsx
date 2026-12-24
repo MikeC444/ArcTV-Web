@@ -28,7 +28,7 @@ const TABS = [
 const ANIME_TAB = { label: "Anime", to: "/anime", icon: MdAnimation } as const;
 const LIVE_TAB = { label: "Live TV", to: "/live", icon: MdLiveTv } as const;
 
-/** ui/home/TopNavBar.kt — logo + scrolling nav items over a fade scrim (translucent over Home's hero). */
+/** ui/home/TopNavBar.kt — who is watching, the links and the logo over a fade scrim (translucent over Home's hero). */
 export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const { pathname } = useLocation();
   const hasAnime = useHasAnime();
@@ -67,9 +67,8 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const profile = useProfiles((s) => (s.supported ? activeProfileOf(s) : undefined));
   const kids = profile?.kind === "kids";
   const items = guest ? navList.map((item) => (item.to === "/settings" ? { label: "Sign In", to: routes.auth } : item)) : kids ? navList.filter((item) => item.to !== "/settings" && item.to !== "/live") : navList;
-  // Home has its own arrangement: who is watching at the left, search as an icon before the links, the logo at the right.
-  const home = pathname === "/";
-  const ordered = home ? [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)] : items;
+  // the same on every page: who is watching at the left, search as an icon before the links, the logo at the right
+  const ordered = [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)];
   const logo = (
     <Link to="/" className="topnav__logo tvs" aria-label="Arc TV — Home" style={{ ["--tvs-radius" as string]: "6px", ["--tvs-border" as string]: "var(--text)" }}>
       <ArcLogo size="1em" />
@@ -81,16 +80,16 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
         <ProfileAvatar avatar={profile.avatar} />
       </span>
       <span className="topnav__profilename">{profile.name}</span>
-      {home ? <MdArrowDropDown className="topnav__profilecaret" aria-hidden="true" /> : null}
+      <MdArrowDropDown className="topnav__profilecaret" aria-hidden="true" />
     </Link>
   ) : null;
   return (
-    <header className="topnav" data-transparent={transparent} data-home={home} data-top={atTop} data-scrolled={scrolled} role="banner">
-      {home ? profileLink : logo}
+    <header className="topnav" data-transparent={transparent} data-top={atTop} data-scrolled={scrolled} role="banner">
+      {profileLink}
       <nav className="topnav__items hide-scroll" aria-label="Primary">
         {ordered.map((item) => {
           const active = item.to === navList[selected]?.to;
-          const asIcon = home && item.to === routes.search;
+          const asIcon = item.to === routes.search;
           return (
             <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaLabel={asIcon ? item.label : undefined} ariaCurrent={active ? "page" : undefined} dataAttrs={{ selected: active, icon: asIcon || undefined }}>
               {asIcon ? <MdSearch aria-hidden="true" /> : item.label}
@@ -107,7 +106,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
           <MdSettings aria-hidden="true" />
         </Link>
       )}
-      {home ? logo : profileLink}
+      {logo}
       <nav className="tabbar" aria-label="Primary">
         {[...TABS.slice(0, 3), ...(hasAnime ? [ANIME_TAB] : []), ...(hasLiveTv && !kids ? [LIVE_TAB] : []), ...TABS.slice(3)].map((tab) => {
           const active = navList[selected]?.to === tab.to;

@@ -155,7 +155,7 @@ test.describe("browsing", () => {
       const box = (await nav.boundingBox())!;
       expect(Math.abs(box.x + box.width / 2 - width / 2), "nav items are centred in the window").toBeLessThanOrEqual(2);
       const logo = (await page.locator(".topnav__logo").boundingBox())!;
-      expect(logo.x, "on Home the ARC TV logo is at the right").toBeGreaterThan(box.x + box.width);
+      expect(logo.x, "the ARC TV logo is at the right").toBeGreaterThan(box.x + box.width);
     }
     for (const name of ["Home", "Settings"]) {
       const item = nav.getByRole("link", { name });
@@ -295,6 +295,22 @@ test.describe("browsing", () => {
     await page.locator(".navitem", { hasText: "Movies" }).hover();
     await page.waitForTimeout(350);
     expect(await page.locator(".navitem", { hasText: "Movies" }).evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+  });
+
+  test("the top bar is the same on every page: nothing in it moves or changes when you leave Home", async ({ page }) => {
+    const account = await newAccount("samebar");
+    await openSignedIn(page, account);
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(page.locator(".hero__content h1").first()).toBeVisible();
+    const bar = () => page.evaluate(() => Array.from(document.querySelectorAll(".topnav .navitem, .topnav__logo, .topnav__profile")).map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute("aria-label") ?? el.textContent, Math.round(r.y), Math.round(r.height)]; }));
+    const home = await bar();
+    for (const name of ["Movies", "TV Shows", "My List", "Settings", "Search"]) {
+      await nav.getByRole("link", { name }).click();
+      const item = nav.getByRole("link", { name });
+      await expect(item).toHaveAttribute("aria-current", "page");
+      await expect.poll(() => item.evaluate((el) => getComputedStyle(el).backgroundColor), name).toBe("rgb(255, 255, 255)");
+      expect(await bar(), name).toEqual(home);
+    }
   });
 
   test("the right-click menu fits its box on a big screen (no sideways scrollbar), however its rows are hovered", async ({ page }) => {
