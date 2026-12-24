@@ -13,9 +13,11 @@ export interface PlayerPrefs {
   showRemaining: boolean;
   /** ArcTV Plus: skip Select a Source and play the best source this device can play (Settings → ArcTV Plus). Off until turned on. */
   smartSourcePicking: boolean;
+  /** A title opened on Home plays its trailer (Settings → Home Rows). */
+  autoplayTrailers: boolean;
 }
 
-export const DEFAULT_PLAYER_PREFS: PlayerPrefs = { volume: 1, speed: 1, showRemaining: true, smartSourcePicking: false };
+export const DEFAULT_PLAYER_PREFS: PlayerPrefs = { volume: 1, speed: 1, showRemaining: true, smartSourcePicking: false, autoplayTrailers: true };
 const KEY = globalKey("playerPrefs");
 
 const number = (value: unknown, min: number, max: number, fallback: number): number =>
@@ -28,6 +30,7 @@ export function readPlayerPrefs(): PlayerPrefs {
     speed: number(stored?.speed, 0.25, 4, DEFAULT_PLAYER_PREFS.speed),
     showRemaining: typeof stored?.showRemaining === "boolean" ? stored.showRemaining : DEFAULT_PLAYER_PREFS.showRemaining,
     smartSourcePicking: typeof stored?.smartSourcePicking === "boolean" ? stored.smartSourcePicking : DEFAULT_PLAYER_PREFS.smartSourcePicking,
+    autoplayTrailers: typeof stored?.autoplayTrailers === "boolean" ? stored.autoplayTrailers : DEFAULT_PLAYER_PREFS.autoplayTrailers,
   };
 }
 

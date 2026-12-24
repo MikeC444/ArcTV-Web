@@ -8,6 +8,7 @@ import type { HomeSection } from "../../domain/types";
 import { pluralize } from "../../lib/format";
 import { playPreview } from "../../lib/sounds";
 import { routes } from "../../lib/routes";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAddons, CINEMETA_MANIFEST_URL } from "../../state/addons";
 import { useAuth } from "../../state/auth";
 import { useAddonsReady, useStreamingServices } from "../../state/hooks";
@@ -20,6 +21,7 @@ import { ProfileAvatar } from "../components/ProfileAvatar";
 import { RecommendationsPane } from "../components/RecommendationsPane";
 import { WatchStats } from "../components/WatchStats";
 import { useSmartPicking } from "../../state/smartPicking";
+import { useTrailerAutoplay } from "../../state/trailerAutoplay";
 import { useHasPlus } from "../../state/plusAccess";
 import { usePlusInvite } from "../../state/plusInvite";
 import { useCanOfferPlus } from "../../state/plusNudge";
@@ -48,7 +50,7 @@ const GROUPS: Array<{ label: string; items: Category[] }> = [
     label: "Content",
     items: [
       { id: "addons", icon: <MdExtension />, title: "Addons", subtitle: "Manage installed content providers" },
-      { id: "home-rows", icon: <MdGridView />, title: "Home Rows", subtitle: "Choose which rows show up on Home" },
+      { id: "home-rows", icon: <MdGridView />, title: "Home Rows", subtitle: "Choose Home's rows, and trailers on or off" },
       { id: "blocked-genres", icon: <MdBlock />, title: "Blocked Genres", subtitle: "Hide genres you don't want to see" },
     ],
   },
@@ -113,7 +115,7 @@ export function SettingsScreen() {
           </header>
           {selected === "account" ? <AccountPane /> : null}
           {selected === "addons" ? <AddonsPane /> : null}
-          {selected === "home-rows" ? <HomeRowsPane /> : null}
+          {selected === "home-rows" ? <><TrailerAutoplayToggle /><HomeRowsPane /></> : null}
           {selected === "blocked-genres" ? <BlockedGenresPane /> : null}
           {selected === "plus" ? <PlusPane /> : null}
           {selected === "plus-settings" ? <PlusSettingsPane /> : null}
@@ -415,6 +417,24 @@ function PlusSettingsPane() {
     );
   }
   return <SmartPickingToggle />;
+}
+
+/** The switch for the trailers on Home's rows. Kept on this device (see state/trailerAutoplay.ts); phones have no such panels, so no switch either. */
+function TrailerAutoplayToggle() {
+  const enabled = useTrailerAutoplay((s) => s.enabled);
+  const setEnabled = useTrailerAutoplay((s) => s.setEnabled);
+  if (!useWideLayout()) return null;
+  return (
+    <div className="plus__setting" style={{ marginBottom: 16 }}>
+      <Surface className="homerow__toggle" scale={1.02} borderColor="var(--text)" onClick={() => setEnabled(!enabled)} role="switch" ariaLabel="Autoplay trailers" ariaChecked={enabled}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="t-body-md" style={{ display: "block", color: enabled ? "var(--text)" : "var(--text-2)" }}>Autoplay trailers</span>
+          <span className="t-label-sm c-text-3" style={{ display: "block" }}>Rest the mouse on a title on Home and its trailer plays, without sound until you turn it on. Trailers come from YouTube.</span>
+        </span>
+        <Switch checked={enabled} white />
+      </Surface>
+    </div>
+  );
 }
 
 /** The switch for Smart source picking. Kept on this device (see state/smartPicking.ts). */

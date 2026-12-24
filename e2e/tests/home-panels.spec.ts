@@ -96,4 +96,79 @@ test.describe("Home's rows open a title in place", () => {
     await page.keyboard.press("ArrowUp");
     await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();
   });
+
+  // YouTube itself is never asked: a stand-in for its player answers, playing "good" ids and refusing the others.
+  const withTrailers = async (page: Page, ids: string[]) => {
+    const asked: string[] = [];
+    await page.route("https://www.youtube-nocookie.com/**", (route) => {
+      const id = new URL(route.request().url()).pathname.split("/").pop()!;
+      asked.push(id);
+      const body = `<body style="background:#0a0">trailer<script>
+        const say = (o) => parent.postMessage(JSON.stringify(o), "*"); window.got = [];
+        addEventListener("message", (e) => { const m = JSON.parse(e.data); got.push(m.func || m.event); if (m.event !== "listening" || window.told) return; window.told = true;
+          if (${JSON.stringify(id.startsWith("good"))}) { say({ event: "infoDelivery", info: { playerState: 1 } }); setInterval(() => say({ event: "infoDelivery", info: { currentTime: performance.now() / 1000 } }), 200); }
+          else say({ event: "onError", info: 150 }); });</script>`;
+      return route.fulfill({ contentType: "text/html", body });
+    });
+    await page.route("**/catalog/**", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { metas?: object[] };
+      return route.fulfill({ response, json: { ...json, metas: json.metas?.map((m) => ({ ...m, trailerStreams: ids.map((ytId) => ({ ytId })) })) } });
+    });
+    return asked;
+  };
+
+  test("a panel left open plays the title's trailer, silent until asked, and stops when it closes", async ({ page }) => {
+    const asked = await withTrailers(page, ["blockedxxxx", "goodxxxxxxx"]);
+    const account = await newAccount("trailer");
+    await openSignedIn(page, account);
+    const card = popular(page).locator(".card").first();
+    await card.locator(".card__surface").hover();
+    await expect(card).toHaveAttribute("data-open", "true");
+    await expect(card.locator("iframe")).toHaveCount(0); // not at once: only for someone who stays
+    await expect(card).toHaveAttribute("data-playing", "true"); // the first one is refused, the second plays
+    expect(asked).toEqual(["blockedxxxx", "goodxxxxxxx"]);
+    await expect(card.locator(".panel__trailer")).toHaveCSS("opacity", "1");
+    const player = page.frames().find((f) => f.url().includes("goodxxxxxxx"))!;
+    expect(player.url()).toContain("mute=1");
+    expect(await player.evaluate("got")).not.toContain("unMute");
+
+    await card.getByRole("button", { name: "Turn the trailer's sound on" }).click();
+    await expect(card.getByRole("button", { name: "Turn the trailer's sound off" })).toBeVisible();
+    await expect.poll(() => player.evaluate("got")).toContain("unMute");
+    await expect(page).toHaveURL(/\/$/); // the button is not part of the link
+
+    await page.mouse.move(2, 2);
+    await expect(page.locator(".panel__trailer")).toHaveCount(0);
+  });
+
+  test("no trailer when none will play, when Settings turns them off, or for reduced motion", async ({ page }) => {
+    const asked = await withTrailers(page, ["blockedxxxx"]);
+    const account = await newAccount("notrailer");
+    await openSignedIn(page, account);
+    const card = popular(page).locator(".card").first();
+    await card.locator(".card__surface").hover();
+    await expect.poll(() => asked.length).toBe(1);
+    await expect(card.locator("iframe")).toHaveCount(0);
+    await expect(card.locator(".panel__backdrop")).toBeVisible();
+    await expect(card).not.toHaveAttribute("data-playing", "true");
+
+    await page.goto("/settings/home-rows");
+    const toggle = page.getByRole("switch", { name: "Autoplay trailers" });
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await page.goto("/");
+    await card.locator(".card__surface").hover();
+    await page.waitForTimeout(1800);
+    expect(asked).toHaveLength(1);
+
+    await page.goto("/settings/home-rows");
+    await toggle.click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await card.locator(".card__surface").hover();
+    await page.waitForTimeout(1800);
+    expect(asked).toHaveLength(1);
+  });
 });
