@@ -222,20 +222,33 @@
   .navitem { font-size: 14px; padding: 8px 12px; }
 }
 
+.topnav__pill { display: none; }
 /* The bar on every page (not phones): the profile at the left, a search icon and plain links in the middle, the logo at the right, straight on the page. */
 .topnav__profilecaret { display: none; }
 @media (min-width: 721px) {
   header.topnav { height: var(--nav-h); align-items: center; gap: calc(24 * var(--dp)); padding-top: 0; padding-bottom: 0; }
-  header.topnav .topnav__items { align-self: center; margin: 0 auto; }
+  header.topnav .topnav__items { position: relative; align-self: center; margin: 0 auto; }
   /* once the page is scrolled the links pass over posters, so they get their frosted pill back */
   header.topnav[data-top="true"] .topnav__items { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  header.topnav .navitem { color: #fff; }
+  header.topnav .navitem { color: #fff; z-index: 1; flex-direction: column; justify-content: center; }
+  /* the link's own name in bold, unseen, holds the width it has when selected: no link moves when the page changes */
+  header.topnav .navitem[data-label]::before { content: attr(data-label); content: attr(data-label) / ""; position: static; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; background: none; }
   header.topnav .navitem[data-icon="true"] { padding-left: calc(12 * var(--dp)); padding-right: calc(12 * var(--dp)); }
   header.topnav .navitem svg { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); min-width: 20px; min-height: 20px; }
-  header.topnav .navitem[data-selected="true"] { background-color: #fff; color: #08080a; }
-  header.topnav .navitem[data-selected="true"]::before { content: none; }
+  header.topnav .navitem[data-selected="true"] { background-color: transparent; }
+  header.topnav .navitem[data-icon="true"]::before { content: none; }
+  header.topnav .navitem.tvs:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { z-index: 1; box-shadow: none; } /* a hovered link stays under the white, and casts nothing on it */
+  /* the white on the current link; it slides to the next one, over the links, with black copies of them that stay in place (TopNav.tsx places it all) */
+  .topnav__pill:not([hidden]) { display: block; position: absolute; z-index: 2; left: 0; top: 0; overflow: hidden; border-radius: 999px; background: #fff; color: #08080a; pointer-events: none; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+  .topnav__copies { position: absolute; left: 0; top: 0; }
+  .topnav__copies > span { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 700; font-size: calc(13 * var(--dp)); line-height: 1.25; letter-spacing: calc(0.2 * var(--dp)); }
+  .topnav__copies svg { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); min-width: 20px; min-height: 20px; }
+  .topnav__pill[data-slide="true"] { transition: transform 420ms cubic-bezier(0.3, 0.9, 0.25, 1), width 420ms cubic-bezier(0.3, 0.9, 0.25, 1), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+  .topnav__pill[data-slide="true"] .topnav__copies { transition: transform 420ms cubic-bezier(0.3, 0.9, 0.25, 1); }
+  /* the link's own ring would be white on white */
+  .topnav__items:has(.navitem[data-selected="true"]:focus-visible) .topnav__pill { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #08080a; }
   /* while the featured card is open the white moves to its Play button, and Home steps back to grey */
-  body:has(.hero--card[data-expanded="true"]) header.topnav .navitem[data-selected="true"] { background-color: rgba(120, 122, 132, 0.6); color: #fff; }
+  body:has(.hero--card[data-expanded="true"]) .topnav__pill { background-color: #4d4e56; color: #fff; }
   header.topnav .topnav__logo { align-self: center; margin-top: 0; }
   header.topnav .topnav__profile { margin-left: 0; gap: calc(2 * var(--dp)); padding-right: 3px; border-radius: calc(10 * var(--dp)); background: none; }
   header.topnav .topnav__profile:hover { background: rgba(255, 255, 255, 0.12); }
@@ -246,6 +259,7 @@
 @media (min-width: 1101px) {
   header.topnav .topnav__profile { grid-column: 1; grid-row: 1; justify-self: start; }
   header.topnav .topnav__items { grid-column: 2; grid-row: 1; }
+  .topnav__copies > span { font-size: calc(17 * var(--dp)); }
   header.topnav .topnav__logo { grid-column: 3; grid-row: 1; justify-self: end; }
 }
 
