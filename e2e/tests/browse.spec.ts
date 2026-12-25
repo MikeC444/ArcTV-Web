@@ -254,6 +254,8 @@ test.describe("browsing", () => {
     await page.mouse.move(before.x + 60, before.y + 60, { steps: 3 });
     await expect(names.nth(1)).toHaveAttribute("data-active", "true");
     expect((await tiles.nth(1).boundingBox())!.width).toBeCloseTo(before.width, 0);
+    await page.waitForTimeout(1200); // trailers are Home's only: there, one is fetched well before this
+    await expect(page.locator(".searchpage iframe")).toHaveCount(0);
 
     // the left side stays put while the pictures scroll
     await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" as ScrollBehavior }));
