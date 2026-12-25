@@ -4,7 +4,10 @@ import type { Content } from "../domain/types";
 interface CardMenuState {
   target: Content | null;
   origin: HTMLElement | null;
-  open(content: Content): void;
+  /** The poster it was opened from; on anything wider than a phone the menu opens beside it. */
+  anchor: HTMLElement | null;
+  /** `from`: the poster, or anything on its card. */
+  open(content: Content, from?: Element | null): void;
   close(): void;
 }
 
@@ -12,12 +15,13 @@ interface CardMenuState {
 export const useCardMenu = create<CardMenuState>((set, get) => ({
   target: null,
   origin: null,
-  open(content) {
-    set({ target: content, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+  anchor: null,
+  open(content, from) {
+    set({ target: content, anchor: from?.closest(".card")?.querySelector<HTMLElement>(".card__surface") ?? null, origin: document.activeElement instanceof HTMLElement ? document.activeElement : null });
   },
   close() {
     const { origin } = get();
-    set({ target: null, origin: null });
+    set({ target: null, origin: null, anchor: null });
     // return focus to the card the menu was opened from (keyboard users) — pointer users don't need it
     if (origin && document.documentElement.dataset.modality === "keyboard") requestAnimationFrame(() => origin.focus({ preventScroll: true }));
   },

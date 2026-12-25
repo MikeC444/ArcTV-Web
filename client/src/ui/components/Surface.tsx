@@ -12,7 +12,7 @@ export interface SurfaceProps {
   to?: string;
   onClick?: (event: MouseEvent<HTMLElement>) => void;
   /** Long-press (touch / Enter held 0.5 s) or right-click / Menu key — the Firestick's "hold OK" quick-actions menu. */
-  onLongPress?: () => void;
+  onLongPress?: (element: HTMLElement) => void;
   clickSound?: ClickSound;
   disabled?: boolean;
   /** CSS corner radius (defaults to the app's card radius). */
@@ -89,9 +89,10 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(pr
           if (event.pointerType === "mouse") return; // mouse users have right-click
           start.current = { x: event.clientX, y: event.clientY };
           clearTimer();
+          const element = event.currentTarget;
           timer.current = window.setTimeout(() => {
             suppressClick.current = true;
-            onLongPress();
+            onLongPress(element);
           }, LONG_PRESS_MS);
         },
         onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
@@ -103,17 +104,18 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(pr
           event.preventDefault();
           clearTimer();
           suppressClick.current = false;
-          onLongPress();
+          onLongPress(event.currentTarget);
         },
         // Holding OK/Enter opens the menu; a quick press still clicks (Enter is handled on key-up so the two can be told apart).
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
           if (event.key !== "Enter" || event.repeat) return;
           event.preventDefault();
           clearTimer();
+          const element = event.currentTarget;
           timer.current = window.setTimeout(() => {
             suppressClick.current = true;
             timer.current = null;
-            onLongPress();
+            onLongPress(element);
           }, LONG_PRESS_MS);
         },
         onKeyUp: (event: KeyboardEvent<HTMLElement>) => {

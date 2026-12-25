@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MdAdd, MdCheck, MdChevronRight, MdClose, MdDelete, MdInfo, MdList, MdOutlineCheckCircle, MdPlayArrow, MdThumbDown, MdThumbUp, MdOutlineThumbDown, MdOutlineThumbUp, MdVisibilityOff } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import type { Content } from "../../domain/types";
@@ -38,6 +38,9 @@ export function CardActionsMenu() {
   const toggleFeedback = useAccountAction(useFeedback((s) => s.toggle));
   const dismissPick = usePickedDismissed((s) => s.dismiss);
   const first = useRef<HTMLElement>(null);
+  const anchor = useCardMenu((s) => s.anchor);
+  const beside = wide && !!content && !!anchor;
+  const { menu, light } = useBeside(beside ? anchor : null);
   const [logoFailed, setLogoFailed] = useState(false);
   const [note, setNote] = useState(""); // what the last button press did, read out to screen readers (the buttons show it too)
 
@@ -109,8 +112,9 @@ export function CardActionsMenu() {
     ) : null;
 
   return (
-    <div className="scrim cardmenu__scrim" onMouseDown={(e) => e.target === e.currentTarget && close()} role="presentation">
-      <div className="cardmenu" role="dialog" aria-modal="true" aria-label={`Actions for ${content.title}`} data-spatial-trap="true">
+    <div className="scrim cardmenu__scrim" data-beside={beside || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()} role="presentation">
+      {beside ? <div ref={light} className="cardmenu__light" /> : null}
+      <div ref={menu} className="cardmenu" role="dialog" aria-modal="true" aria-label={`Actions for ${content.title}`} data-spatial-trap="true">
         <Surface className="cardmenu__close" radius="999px" ariaLabel="Close" onClick={close} clickSound="back">
           <MdClose />
         </Surface>
@@ -249,6 +253,61 @@ export function CardActionsMenu() {
       </div>
     </div>
   );
+}
+
+const GAP = 14;
+const EDGE = 12;
+
+/**
+ * Keeps the menu beside the poster it was opened from, on the side with room for it, and the light on that poster. It follows the poster, which is often still
+ * moving when the menu opens: Home's opened panel closes, a poster under the mouse shrinks back.
+ */
+function useBeside(anchor: HTMLElement | null) {
+  const menu = useRef<HTMLDivElement>(null);
+  const light = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!anchor) return undefined;
+    let last = "";
+    let frame = 0;
+    const place = () => {
+      const box = menu.current;
+      const lit = light.current;
+      const at = anchor.getBoundingClientRect();
+      // adding a title to My List, say, can take its poster out of the row: the menu stays where it is, and the light goes out
+      if (lit) lit.dataset.off = String(at.width === 0);
+      if (box && lit && at.width > 0) {
+        const { clientWidth: pageW, clientHeight: pageH } = document.documentElement;
+        const width = Math.min(at.width, anchor.querySelector<HTMLElement>(".panel__poster")?.offsetWidth || at.width); // a closing panel: its width at rest
+        const now = [at.left, at.top, width, at.height, box.offsetWidth, box.offsetHeight, pageW, pageH].join();
+        if (now !== last) {
+          last = now;
+          const right = at.left + width + GAP;
+          const left = at.left - GAP - box.offsetWidth;
+          const fitsRight = right + box.offsetWidth <= pageW - EDGE;
+          const onLeft = !fitsRight && (left >= EDGE || at.left > pageW - at.left - width);
+          const within = (value: number, size: number, page: number) => Math.max(EDGE, Math.min(value, page - EDGE - size));
+          box.style.left = `${within(onLeft ? left : right, box.offsetWidth, pageW)}px`;
+          box.style.top = `${within(at.top + (at.height - box.offsetHeight) / 2, box.offsetHeight, pageH)}px`;
+          box.dataset.side = onLeft ? "left" : "right";
+          const top = Math.max(at.top, document.querySelector(".topnav")?.getBoundingClientRect().bottom ?? 0); // the part under the top bar stays dark
+          lit.style.cssText = `left:${at.left}px;top:${top}px;width:${width}px;height:${Math.max(0, at.bottom - top)}px;border-radius:${getComputedStyle(anchor).borderRadius}`;
+        }
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    // the page stays put behind it, like behind any right-click menu; a menu taller than the window still scrolls
+    const onWheel = (event: WheelEvent) => {
+      const box = menu.current;
+      if (!box || !box.contains(event.target as Node) || box.scrollHeight <= box.clientHeight) event.preventDefault();
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("wheel", onWheel);
+    };
+  }, [anchor]);
+  return { menu, light };
 }
 
 /** The top of the menu on anything wider than a phone: the title's picture with its logo, and a line of facts. */

@@ -48,7 +48,7 @@ const WideTile = memo(function WideTile({ content, active, onActive }: { content
   const onFocus = (event: FocusEvent) => event.target.matches(".card__surface:focus-visible") && onActive(content.id);
   return (
     <div className="card stile" data-active={active || undefined} onPointerMove={onPointerMove} onPointerLeave={() => onActive(null)} onFocus={onFocus} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onActive(null)}>
-      <Surface to={target} className="card__surface" onClick={() => stashDetailPreview(content)} onLongPress={() => openMenu(content)} ariaLabel={`${nameOf(content)}${content.watched ? ", watched" : ""}`} dataAttrs={{ contentId: content.id }}>
+      <Surface to={target} className="card__surface" onClick={() => stashDetailPreview(content)} onLongPress={(element) => openMenu(content, element)} ariaLabel={`${nameOf(content)}${content.watched ? ", watched" : ""}`} dataAttrs={{ contentId: content.id }}>
         <Picture
           className="card__img"
           lazy
@@ -70,7 +70,7 @@ const WideTile = memo(function WideTile({ content, active, onActive }: { content
           </span>
         ) : null}
       </Surface>
-      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
+      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={(event) => openMenu(content, event.currentTarget)}>
         <MdMoreVert aria-hidden="true" />
       </button>
     </div>

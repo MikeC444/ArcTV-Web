@@ -70,6 +70,13 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   };
   useEffect(() => cancel, [cancel]);
 
+  // The menu opens beside the poster, with the same picture at its top: the panel closes behind it.
+  const menuFrom = (element: HTMLElement) => {
+    cancel();
+    onOpenChange(content.id, false);
+    openMenu(content, element);
+  };
+
   // Opens on a real movement of the mouse only: the page scrolling a panel under a resting mouse does not count.
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || (!event.movementX && !event.movementY)) return;
@@ -129,7 +136,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
         to={target}
         className="card__surface"
         onClick={() => stashDetailPreview(content)}
-        onLongPress={() => openMenu(content)}
+        onLongPress={menuFrom}
         ariaLabel={`${content.title}${content.year ? ` (${content.year})` : ""}${content.watched ? ", watched" : ""}`}
         dataAttrs={{ contentId: content.id }}
       >
@@ -167,7 +174,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
           {sound ? <MdVolumeUp aria-hidden="true" /> : <MdVolumeOff aria-hidden="true" />}
         </button>
       ) : null}
-      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
+      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={(event) => menuFrom(event.currentTarget)}>
         <MdMoreVert aria-hidden="true" />
       </button>
       <div className="card__title">{content.title}</div>

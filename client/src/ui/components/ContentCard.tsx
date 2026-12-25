@@ -74,7 +74,7 @@ export function ContentCard({ content, style = "STANDARD", autoFocus, to, badge,
         to={target}
         className="card__surface"
         onClick={() => stashDetailPreview(content)}
-        onLongPress={() => openMenu(content)}
+        onLongPress={(element) => openMenu(content, element)}
         ariaLabel={`${content.title}${content.year ? ` (${content.year})` : ""}${content.watched ? ", watched" : ""}`}
         autoFocus={autoFocus}
         dataAttrs={{ contentId: content.id }}
@@ -118,7 +118,7 @@ export function ContentCard({ content, style = "STANDARD", autoFocus, to, badge,
         ) : null}
       </Surface>
       {/* Touch screens can't right-click or hold: a button on the poster's corner opens the same quick-actions menu (hidden where a mouse is available). */}
-      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
+      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={(event) => openMenu(content, event.currentTarget)}>
         <MdMoreVert aria-hidden="true" />
       </button>
       <div className="card__title" title={content.title}>
