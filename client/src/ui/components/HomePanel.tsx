@@ -16,7 +16,7 @@ const OPEN_NEXT_MS = 70;
 const CLOSE_MS = 160;
 
 /** "2h 7m", and "46m" rather than "0h 46m". */
-const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
+export const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
 
 /** Metahub's picture of an IMDb title. */
 export const metahub = (kind: "poster" | "background" | "logo", id: string) => (/^tt\d+$/.test(id) ? `https://images.metahub.space/${kind}/medium/${id}/img` : null);
@@ -37,8 +37,6 @@ interface HomePanelProps {
   rowOpen: boolean;
   /** Must be stable: the row re-renders only the panels whose own state changed. */
   onOpenChange: (id: string, open: boolean) => void;
-  /** The line of facts goes on the picture, under the logo, and there is no description: where there is no room below (Movies, TV Shows). */
-  factsInside?: boolean;
 }
 
 /**
@@ -46,7 +44,7 @@ interface HomePanelProps {
  * it widens to its landscape picture (the panels after it move along) with the title's logo, and a line of facts and the description appear below.
  * Left open, it plays the title's trailer over the picture, without sound until asked, and stops as soon as it closes.
  */
-export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen, onOpenChange, factsInside }: HomePanelProps) {
+export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen, onOpenChange }: HomePanelProps) {
   const openMenu = useCardMenu((s) => s.open);
   const isCw = style === "CONTINUE_WATCHING";
   const target = useCardTarget(content, isCw);
@@ -132,14 +130,6 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   const note = isCw ? [episode, minutesLeft !== null ? `${length(minutesLeft)} left` : null].filter(Boolean).join(" · ") : content.recommendReason ?? (rating != null ? `${rating.toFixed(1)} on IMDb` : null);
   const noteIcon = isCw ? <MdPlayArrow /> : content.recommendReason ? "👍" : "⭐";
 
-  const factsLine = (
-    <p className="panel__facts">
-      {facts.map((part) => (
-        <span key={part}>{part}</span>
-      ))}
-    </p>
-  );
-
   return (
     <div ref={rootRef} className="card panel" data-cw={isCw || undefined} data-open={open || undefined} data-playing={(open && playing) || undefined} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onFocus={onFocus} onBlur={onBlur}>
       <Surface
@@ -158,7 +148,6 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
             <div className="panel__scrim" />
             <img className="panel__mark" src="/icon-192.png" alt="" draggable={false} />
             <Picture className="panel__logo" sources={[content.logoUrl, metahub("logo", content.id), details?.logoUrl]} fallback={<span className="panel__name clamp-2">{content.title}</span>} />
-            {factsInside ? factsLine : null}
             {note ? (
               <span className="panel__note">
                 <span aria-hidden="true">{noteIcon}</span> {note}
@@ -189,9 +178,13 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
         <MdMoreVert aria-hidden="true" />
       </button>
       <div className="card__title">{content.title}</div>
-      {opened && !factsInside ? (
+      {opened ? (
         <div className="panel__info">
-          {factsLine}
+          <p className="panel__facts">
+            {facts.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
           {description ? <p className="panel__desc clamp-3">{description}</p> : null}
         </div>
       ) : null}

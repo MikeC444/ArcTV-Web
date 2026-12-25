@@ -866,22 +866,22 @@
   .home .row[data-panels] .row__title { font-size: calc(22 * var(--dp)); line-height: calc(28 * var(--dp)); padding-bottom: calc(10 * var(--dp)); }
   .home .row[data-panels] .row__scroller { container-type: inline-size; transition: padding-bottom var(--panel-t) var(--ease); }
   .home .row[data-open] .row__scroller { padding-bottom: calc(var(--edge-safe) + var(--panel-info)); }
-  :is(.home, .wall) .card.panel {
+  .home .card.panel {
     --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols));
     --panel-h: calc(1.5 * var(--panel-w));
     --panel-open-w: min(100cqw, calc(var(--panel-h) * 16 / 9));
     container-type: normal; width: var(--panel-w); transition: width var(--panel-t) var(--ease);
   }
-  :is(.home, .wall) .card.panel[data-open] { width: var(--panel-open-w); }
-  :is(.home, .wall) .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
-  :is(.home, .wall) .panel .card__surface.tvs::before { content: none; }
-  :is(.home, .wall) .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
-  :is(.home, .wall) .panel[data-open] .card__surface.tvs::after { opacity: 1; }
-  :is(.home, .wall) .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
+  .home .card.panel[data-open] { width: var(--panel-open-w); }
+  .home .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
+  .home .panel .card__surface.tvs::before { content: none; }
+  .home .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
+  .home .panel[data-open] .card__surface.tvs::after { opacity: 1; }
+  .home .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
   /* both pictures keep their own size, centred, so nothing is stretched or zoomed while the frame opens around them */
-  :is(.home, .wall) .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
-  :is(.home, .wall) .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
-  :is(.home, .wall) .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
+  .home .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
+  .home .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
+  .home .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
   .panel__backdrop { position: absolute; top: 0; left: 50%; width: var(--panel-open-w); height: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
   /* The trailer fades in over the picture once it plays. Zoomed by a third: most trailers are wider than 16:9 and carry black bars, which this pushes out of the frame. */
   .panel__trailer { position: absolute; inset: 0; opacity: 0; transition: opacity 600ms var(--ease); pointer-events: none; }
@@ -902,10 +902,10 @@
   .panel__episode { padding: calc(3 * var(--dp)) calc(8 * var(--dp)); border-radius: calc(5 * var(--dp)); background: rgba(8, 8, 10, 0.86); color: #fff; font-weight: 700; font-size: calc(13 * var(--dp)); line-height: 1.3; }
   .panel__note svg { width: 1.3em; height: 1.3em; margin: -0.3em -0.1em -0.3em -0.3em; vertical-align: baseline; position: relative; top: 0.05em; }
   /* clear of the outline while open, with the logo and the note above it */
-  :is(.home, .wall) .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
+  .home .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
   .panel[data-cw] :is(.panel__logo, .panel__name, .panel__note) { bottom: calc(30 * var(--dp)); }
-  :is(.home, .wall) .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
-  :is(.home, .wall) .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .home .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
+  .home .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .panel__info { position: absolute; top: calc(var(--panel-h) + 12 * var(--dp)); left: 0; width: var(--panel-open-w); height: calc(var(--panel-info) - 12 * var(--dp)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 140ms var(--ease), visibility 0s 140ms; }
   .panel[data-open] .panel__info { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 260ms var(--ease) 120ms, visibility 0s; }
   .panel__facts { margin: 0; color: #fff; font-weight: 700; font-size: calc(16 * var(--dp)); line-height: calc(22 * var(--dp)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1080,7 +1080,7 @@
   .dep__act { width: 36px; }
 }
 
-/* ── Movies and TV Shows on anything wider than a phone (PosterWall.tsx): a line of genres, then rows of large posters, each of which opens in place like Home's ── */
+/* ── Movies and TV Shows on anything wider than a phone (PosterWall.tsx): a line of genres, then a wall of large posters ── */
 @media (min-width: 721px) {
   .wallpage { position: relative; min-height: 100vh; padding-top: calc(var(--nav-h) + 22 * var(--dp)); }
   .wallpage > * { position: relative; }
@@ -1105,18 +1105,24 @@
   .stabs--genres .stabs__tab::before { background: rgba(255, 255, 255, 0.11); }
 
   .wallpage__genres { overflow-x: auto; padding: calc(16 * var(--dp)) var(--pad-x) calc(14 * var(--dp)); }
-  .wall { --poster-gap: calc(16 * var(--dp)); --panel-t: 340ms; container-type: inline-size; display: flex; flex-direction: column; gap: var(--poster-gap); padding: calc(6 * var(--dp)) var(--pad-x) 0; overflow-x: clip; }
-  .wall__row { --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols)); display: flex; gap: var(--poster-gap); }
-  /* the others give the open one a third of their width each, cropped evenly at both sides: the row is exactly as wide as before (six across: a 16:9 picture) */
-  .wall .card.panel { --panel-open-w: calc((var(--poster-cols) + 2) / 3 * var(--panel-w)); flex: none; }
-  .wall__row[data-squeeze] .card.panel:not([data-open]) { width: calc(var(--panel-w) * 2 / 3); }
-  .wall .panel .panel__backdrop { object-position: center 25%; }
-  .wall .panel :is(.panel__logo, .panel__name) { bottom: calc(50 * var(--dp)); }
-  .wall .panel__wide .panel__facts { position: absolute; left: calc(20 * var(--dp)); right: 34%; bottom: calc(18 * var(--dp)); text-align: left; }
+  /* six posters across (four on narrow windows), with nothing under them. The one pointed at grows by less than half the gap, so it covers none of its neighbours, and nothing moves. */
+  .wall { --poster-cols: 6; --poster-gap: calc(16 * var(--dp)); padding-top: calc(6 * var(--dp)); }
+  .wall .card { container-type: normal; }
+  .wall .card .card__surface.tvs { --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); transition: transform 240ms var(--ease), box-shadow 240ms var(--ease); }
+  .wall .card__surface.tvs::before { content: none; }
+  .wall .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
+  .wall .card .card__surface.tvs:focus-visible:not(#a) { z-index: 3; transform: scale(1.05); box-shadow: 0 calc(16 * var(--dp)) calc(38 * var(--dp)) rgba(0, 0, 0, 0.7); } /* :not(#a) outranks the other posters' tilt */
+  .wall .card__watched { top: calc(8 * var(--dp)); left: calc(8 * var(--dp)); width: calc(24 * var(--dp)); height: calc(24 * var(--dp)); }
+  .wall__info { position: absolute; inset: auto 0 0 0; z-index: 1; padding: calc(80 * var(--dp)) calc(15 * var(--dp)) calc(14 * var(--dp)); background: linear-gradient(transparent, rgba(6, 6, 9, 0.84) 46%, rgba(6, 6, 9, 0.95)); color: #fff; text-align: left; opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s 200ms; }
+  /* the poster's own title is usually right behind the text: blurred, it does not show through */
+  .wall__info::before { content: ""; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%); }
+  .wall .card__surface:focus-visible .wall__info { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .wall .wall__info .card__title { margin: 0 0 calc(4 * var(--dp)); color: #fff; font-weight: 800; font-size: max(calc(19 * var(--dp)), 14px); line-height: 1.2; white-space: normal; }
+  .wall__facts { min-height: 1.5em; font-weight: 600; font-size: max(calc(14 * var(--dp)), 12px); line-height: 1.5; color: rgba(255, 255, 255, 0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-/* four across: the open panel is narrower, so the rating goes a line above the facts */
-@media (min-width: 721px) and (max-width: 1100px) {
-  .wall .panel .panel__note { right: calc(16 * var(--dp)); bottom: calc(58 * var(--dp)); }
-  .wall .panel__wide .panel__facts { right: calc(62 * var(--dp)); }
+@media (min-width: 721px) and (hover: hover) {
+  .wall .card .card__surface.tvs:hover:not(#a) { z-index: 3; transform: scale(1.05); box-shadow: 0 calc(16 * var(--dp)) calc(38 * var(--dp)) rgba(0, 0, 0, 0.7); }
+  .wall .card__surface:hover .wall__info { opacity: 1; visibility: visible; transition-delay: 0s; }
 }
-@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .stabs__pill[data-slide="true"], .stabs__tab span, .wall .card.panel { transition: none; } .wallpage .home__light { animation: none; } }
+@media (min-width: 721px) and (max-width: 1100px) { .wall { --poster-cols: 4; } }
+@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .stabs__pill[data-slide="true"], .stabs__tab span { transition: none; } .wallpage .home__light { animation: none; } }

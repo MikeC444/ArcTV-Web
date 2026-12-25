@@ -1,27 +1,24 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { MdCheck, MdMoreVert } from "react-icons/md";
 import type { Content } from "../../domain/types";
-import { focusElement } from "../../lib/spatialNav";
-import { HomePanel } from "./HomePanel";
+import { pluralize } from "../../lib/format";
+import { sharpPoster } from "../../lib/imageSize";
+import { useCardMenu } from "../../state/cardMenu";
+import { useCardTarget } from "../../state/cardTarget";
+import { stashDetailPreview } from "../../state/pendingDetail";
+import { useTitleDetails } from "../../state/titleLogo";
+import { length, metahub, Picture } from "./HomePanel";
 import { Shimmer } from "./Skeletons";
+import { Surface } from "./Surface";
 
-/** An open panel's width in posters, as in the CSS: what is left when every other poster of a full row gives up a third of its width. */
-const openWidth = (cols: number) => (cols + 2) / 3;
-const narrow = () => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1100px)") : null);
-const watchNarrow = (onChange: () => void) => {
-  const media = narrow();
-  media?.addEventListener("change", onChange);
-  return () => media?.removeEventListener("change", onChange);
-};
-const useColumns = () => (useSyncExternalStore(watchNarrow, () => narrow()?.matches ?? false, () => false) ? 4 : 6);
+/** How long the mouse rests on a poster before the rest of its details are fetched and the page takes on its colours, so that crossing the page does neither. */
+const REST_MS = 180;
 
 /**
- * Movies and TV Shows on anything wider than a phone: large posters in rows. Each is one of Home's panels: resting the mouse on it, or moving keyboard focus to it, opens
- * it in place, and the other posters of its row get narrower to make the room, so the whole row stays on the screen and no other row moves. An open panel always covers
- * the place where its poster was, whichever was open before it, so it never opens away from under the mouse.
+ * Movies and TV Shows on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
+ * and facts at its foot (all in the CSS): it covers none of the others and none of them moves.
  */
-export function PosterWall({ items, onLoadMore, onOpen }: { items: Content[]; onLoadMore?: () => void; onOpen: (content: Content) => void }) {
-  const cols = useColumns();
-  const rows = useMemo(() => Array.from({ length: Math.ceil(items.length / cols) }, (_, i) => items.slice(i * cols, (i + 1) * cols)), [items, cols]);
+export function PosterWall({ items, onLoadMore, onPoint }: { items: Content[]; onLoadMore?: () => void; onPoint: (content: Content) => void }) {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
@@ -30,26 +27,13 @@ export function PosterWall({ items, onLoadMore, onOpen }: { items: Content[]; on
     observer.observe(el);
     return () => observer.disconnect();
   }, [onLoadMore, items.length]);
-
-  // UP and DOWN stay in the same column: going by what is nearest, as elsewhere, an open panel's middle is two columns off
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === "ArrowDown" ? cols : event.key === "ArrowUp" ? -cols : 0;
-    if (!step || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !(event.target as Element).matches(".card__surface")) return;
-    const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(".card__surface"));
-    const from = all.indexOf(event.target as HTMLElement);
-    const lastRow = Math.floor((all.length - 1) / cols);
-    if (step > 0 && Math.floor(from / cols) === lastRow) return;
-    const next = all[Math.min(from + step, all.length - 1)];
-    if (from < 0 || from + step < 0 || !next) return;
-    event.preventDefault();
-    focusElement(next, event.repeat);
-  };
-
   return (
     <>
-      <div className="grid wall" role="list" style={{ "--poster-cols": cols } as CSSProperties} onKeyDown={onKeyDown}>
-        {rows.map((row, i) => (
-          <WallRow key={i} items={row} cols={cols} onOpen={onOpen} />
+      <div className="grid wall" role="list">
+        {items.map((content) => (
+          <div role="listitem" key={content.id} style={{ display: "contents" }}>
+            <WallPoster content={content} onPoint={onPoint} />
+          </div>
         ))}
       </div>
       <div ref={sentinel} style={{ height: 1 }} aria-hidden="true" />
@@ -58,44 +42,69 @@ export function PosterWall({ items, onLoadMore, onOpen }: { items: Content[]; on
   );
 }
 
-const WallRow = memo(
-  function WallRow({ items, cols, onOpen }: { items: Content[]; cols: number; onOpen: (content: Content) => void }) {
-    const [openId, setOpenId] = useState<string | null>(null);
-    const list = useRef(items);
-    list.current = items;
-    const setOpen = useCallback(
-      (id: string, open: boolean) => {
-        setOpenId((current) => (open ? id : current === id ? null : current));
-        const content = open ? list.current.find((c) => c.id === id) : undefined;
-        if (content) onOpen(content);
-      },
-      [onOpen],
-    );
-    // a short last row may have the room already
-    const squeeze = items.some((c) => c.id === openId) && items.length - 1 + openWidth(cols) > cols;
-    return (
-      <div className="wall__row" role="none" data-squeeze={squeeze || undefined}>
-        {items.map((content) => (
-          <div role="listitem" key={content.id} style={{ display: "contents" }}>
-            <HomePanel content={content} style="STANDARD" open={openId === content.id} rowOpen={openId !== null} onOpenChange={setOpen} factsInside />
-          </div>
-        ))}
-      </div>
-    );
-  },
-  (a, b) => a.cols === b.cols && a.onOpen === b.onOpen && a.items.length === b.items.length && a.items.every((c, i) => c === b.items[i]),
-);
+const WallPoster = memo(function WallPoster({ content, onPoint }: { content: Content; onPoint: (content: Content) => void }) {
+  const openMenu = useCardMenu((s) => s.open);
+  const target = useCardTarget(content, false);
+  // a catalogue often leaves out the length, or the number of seasons
+  const [rested, setRested] = useState(false);
+  const details = useTitleDetails(content, rested);
+  const timer = useRef<number | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(() => cancel, [cancel]);
+  const later = () => {
+    if (timer.current !== null) return;
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setRested(true);
+      onPoint(content);
+    }, REST_MS);
+  };
+  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => event.pointerType === "mouse" && later();
+
+  const isShow = content.type === "TV_SHOW";
+  const seasons = (details?.seasons.length ? details.seasons : content.seasons).filter((s) => s.seasonNumber > 0).length;
+  const runtime = content.runtimeMinutes ?? details?.runtimeMinutes;
+  const rating = content.rating ?? details?.rating;
+  const facts = [(content.genres[0] ?? details?.genres[0])?.name, content.year ?? details?.year, isShow ? (seasons ? pluralize(seasons, "Season") : null) : runtime ? length(runtime) : null].filter(Boolean);
+
+  return (
+    <div className="card" onPointerEnter={onPointerEnter} onPointerLeave={cancel} onFocus={(event) => event.target.matches(".card__surface:focus-visible") && later()} onBlur={cancel}>
+      <Surface
+        to={target}
+        className="card__surface"
+        onClick={() => stashDetailPreview(content)}
+        onLongPress={(element) => openMenu(content, element)}
+        ariaLabel={`${content.title}${content.year ? ` (${content.year})` : ""}${content.watched ? ", watched" : ""}`}
+        dataAttrs={{ contentId: content.id }}
+      >
+        <Picture className="card__img" lazy sources={[sharpPoster(content.posterUrl), content.posterUrl, metahub("poster", content.id), content.backdropUrl]} fallback={<div className="card__placeholder">{content.title}</div>} />
+        {content.watched ? (
+          <span className="card__watched" aria-hidden="true">
+            <MdCheck />
+          </span>
+        ) : null}
+        <div className="wall__info">
+          <div className="card__title clamp-2">{content.title}</div>
+          <div className="wall__facts">{facts.join(" • ")}</div>
+          {/* its line is kept free until it is known that there is none */}
+          {rating != null || !details ? <div className="wall__facts">{rating != null ? `⭐ ${rating.toFixed(1)} on IMDb` : null}</div> : null}
+        </div>
+      </Surface>
+      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={(event) => openMenu(content, event.currentTarget)}>
+        <MdMoreVert aria-hidden="true" />
+      </button>
+    </div>
+  );
+});
 
 export function PosterWallSkeleton() {
-  const cols = useColumns();
   return (
-    <div className="wall" style={{ "--poster-cols": cols } as CSSProperties} aria-busy="true" aria-label="Loading">
-      {[0, 1].map((row) => (
-        <div className="wall__row" key={row} aria-hidden="true">
-          {Array.from({ length: cols }, (_, i) => (
-            <Shimmer key={i} width="var(--panel-w)" style={{ aspectRatio: "2 / 3", flex: "none" }} />
-          ))}
-        </div>
+    <div className="grid wall" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: 12 }, (_, i) => (
+        <Shimmer key={i} width="100%" style={{ aspectRatio: "2 / 3" }} />
       ))}
     </div>
   );

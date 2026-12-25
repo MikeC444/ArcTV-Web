@@ -124,7 +124,7 @@ test.describe("browsing", () => {
     await expect(cards(page).first()).toBeVisible();
     const initial = await cards(page).count();
     expect(initial).toBe(100); // one addon page
-    if (test.info().project.name === "desktop-1920") await expect(page.locator(".wall__row").first().locator(".card")).toHaveCount(6);
+    if (test.info().project.name === "desktop-1920") expect(await page.locator(".wall").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length)).toBe(6);
     await page.mouse.wheel(0, 20000);
     await expect.poll(() => cards(page).count(), { timeout: 15_000 }).toBeGreaterThan(100); // page 2 (skip=100)
     await page.getByRole("button", { name: "Highest Rated" }).click();
@@ -382,8 +382,8 @@ test.describe("browsing", () => {
     await page.keyboard.press("ArrowRight");
     await expect(cards(page).nth(1)).toBeFocused();
     await page.keyboard.press("ArrowDown"); // next grid row
-    const columns = await page.locator(".wall__row").first().locator(".card").count();
-    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down, though the panel it left was much wider
+    const columns = await page.locator(".wall").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length);
+    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/detail\//);
   });
@@ -498,36 +498,33 @@ test.describe("browsing", () => {
     expect(await genres.getByRole("button").count()).toBe(23);
   });
 
-  test("Movies: pointing at a poster opens it in place, and the rest of its row squeezes up so that all six stay on the page", async ({ page }) => {
+  test("Movies: pointing at a poster lifts it and shows its facts; it covers no other poster and none of them moves", async ({ page }) => {
     const account = await newAccount("wall");
     await openSignedIn(page, account, "/movies");
-    const row = page.locator(".wall__row").first();
-    const cards = row.locator(".card__surface");
-    await expect(cards).toHaveCount(6);
+    const cards = page.locator(".wall .card__surface");
+    await expect(cards.nth(11)).toBeVisible();
     await page.mouse.move(5, 5);
-    const boxes = () => cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ left: Math.round(b.left), right: Math.round(b.right) })));
+    const boxes = () => cards.evaluateAll((els) => els.slice(0, 12).map((el) => el.getBoundingClientRect()).map((b) => [b.left, b.top + window.scrollY, b.right, b.bottom + window.scrollY].map(Math.round))); // on the page: reaching the second row can scroll it
     const rest = await boxes();
-    const poster = (await cards.first().boundingBox())!.width; // not rounded, as it is multiplied below
-    const next = page.locator(".wall__row").nth(1).locator(".card__surface").first();
-    const below = (await next.boundingBox())!;
-    // straight from one to the next, as well as from a row at rest
-    for (const index of [0, 1, 5, 2]) {
-      const from = (await boxes())[index]!; // where it is now: narrower, and further along, while another is open
-      await page.mouse.move((from.left + from.right) / 2 - 8, below.y - 200);
-      await page.mouse.move((from.left + from.right) / 2, below.y - 200, { steps: 3 });
-      await expect(row.locator(".card").nth(index)).toHaveAttribute("data-open", "true");
-      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.width - (poster * 8) / 3)).toBeLessThan(2);
-      await expect.poll(async () => Math.abs((await cards.nth(index === 0 ? 1 : 0).boundingBox())!.width - (poster * 2) / 3)).toBeLessThan(2);
+    await expect(page.locator(".wall__info").first()).toBeHidden();
+    for (const index of [1, 5, 6]) {
+      await cards.nth(index).hover();
+      const info = cards.nth(index).locator(".wall__info");
+      await expect(info).toBeVisible();
+      await expect(info.locator(".card__title")).not.toBeEmpty();
+      await expect(info.locator(".wall__facts").first()).toContainText(/\d{4}/);
+      await expect.poll(async () => (await boxes())[index]![0]).toBeLessThan(rest[index]![0]! - 4); // lifted
+      await page.waitForTimeout(500); // long enough for anything else to have moved
       const now = await boxes();
-      expect(Math.abs(now[0]!.left - rest[0]!.left)).toBeLessThan(2); // the row still fills the page, edge to edge
-      expect(Math.abs(now[5]!.right - rest[5]!.right)).toBeLessThan(2);
-      expect(now[index]!.left - 2).toBeLessThanOrEqual(from.left); // and it opened under the mouse
-      expect(now[index]!.right + 2).toBeGreaterThanOrEqual(from.right);
-      await expect(row.locator(".card").nth(index).locator(".panel__facts")).toContainText(/^Movie/);
-      expect((await next.boundingBox())!.y).toBe(below.y); // nothing below moves
+      const [left, top, right, bottom] = now[index] as [number, number, number, number];
+      for (const [other, box] of now.entries()) {
+        if (other === index) continue;
+        expect(box, `poster ${other} with ${index} pointed at`).toEqual(rest[other]);
+        expect(box[0]! >= right || box[2]! <= left || box[1]! >= bottom || box[3]! <= top, `poster ${other} is clear of ${index}`).toBe(true);
+      }
+      expect(await cards.nth(index).locator("iframe, video").count()).toBe(0); // no trailer here
     }
     await page.mouse.move(5, 5);
-    await expect(row.locator(".card[data-open]")).toHaveCount(0);
     await expect.poll(boxes).toEqual(rest);
   });
 
