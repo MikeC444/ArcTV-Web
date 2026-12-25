@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type FocusEvent, type PointerEvent } from "react";
-import { MdCheck, MdClose, MdHistory, MdMoreVert, MdVolumeOff, MdVolumeUp } from "react-icons/md";
+import { MdCheck, MdClose, MdHistory, MdMoreVert } from "react-icons/md";
 import { Link } from "react-router-dom";
 import { streamingServiceById } from "../../domain/streamingServices";
 import type { Content } from "../../domain/types";
@@ -13,7 +13,6 @@ import { stashDetailPreview } from "../../state/pendingDetail";
 import { useRecentSearches } from "../../state/recentSearches";
 import { useTitleDetails } from "../../state/titleLogo";
 import { metahub, Picture } from "./HomePanel";
-import { PanelTrailer, usePanelTrailer } from "./PanelTrailer";
 import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
 
@@ -121,7 +120,6 @@ const SearchTile = memo(function SearchTile({ content, active, onActive }: { con
   const [seen, setSeen] = useState(false);
   if (active && !seen) setSeen(true);
   const details = useTitleDetails(content, seen);
-  const { trailers, playing, setPlaying, sound, setSound } = usePanelTrailer(content, active, details);
   // an addon without a landscape picture sends the poster in its place: anything wide is better than that
   const own = content.backdropUrl !== content.posterUrl ? content.backdropUrl : null;
   const rating = content.rating ?? details?.rating;
@@ -130,7 +128,7 @@ const SearchTile = memo(function SearchTile({ content, active, onActive }: { con
   const onPointerMove = (event: PointerEvent) => event.pointerType === "mouse" && (event.movementX || event.movementY) && !active && onActive(content.id);
   const onFocus = (event: FocusEvent) => event.target.matches(".card__surface:focus-visible") && onActive(content.id);
   return (
-    <div className="card stile" data-active={active || undefined} data-playing={(active && playing) || undefined} onPointerMove={onPointerMove} onPointerLeave={() => onActive(null)} onFocus={onFocus} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onActive(null)}>
+    <div className="card stile" data-active={active || undefined} onPointerMove={onPointerMove} onPointerLeave={() => onActive(null)} onFocus={onFocus} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onActive(null)}>
       <Surface to={target} className="card__surface" onClick={() => stashDetailPreview(content)} onLongPress={() => openMenu(content)} ariaLabel={`${nameOf(content)}${content.watched ? ", watched" : ""}`} dataAttrs={{ contentId: content.id }}>
         <Picture
           className="card__img"
@@ -138,7 +136,6 @@ const SearchTile = memo(function SearchTile({ content, active, onActive }: { con
           sources={[own, metahub("background", content.id), details?.backdropUrl]}
           fallback={<Picture className="card__img stile__poster" lazy sources={[sharpPoster(content.posterUrl), content.posterUrl]} fallback={<span className="stile__blank" />} />}
         />
-        {trailers.length ? <PanelTrailer ids={trailers} onPlaying={setPlaying} /> : null}
         <div className="stile__scrim" />
         <div className="stile__text">
           <Picture className="stile__logo" lazy sources={[content.logoUrl, metahub("logo", content.id), details?.logoUrl]} fallback={<span className="stile__name clamp-2">{content.title}</span>} />
@@ -154,11 +151,6 @@ const SearchTile = memo(function SearchTile({ content, active, onActive }: { con
           </span>
         ) : null}
       </Surface>
-      {active && playing ? (
-        <button type="button" className="panel__sound" data-spatial="skip" aria-label={sound ? "Turn the trailer's sound off" : "Turn the trailer's sound on"} title={sound ? "Sound off" : "Sound on"} onClick={() => setSound(!sound)}>
-          {sound ? <MdVolumeUp aria-hidden="true" /> : <MdVolumeOff aria-hidden="true" />}
-        </button>
-      ) : null}
       <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
         <MdMoreVert aria-hidden="true" />
       </button>
