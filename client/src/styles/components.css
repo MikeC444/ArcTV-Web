@@ -171,7 +171,7 @@
 /* Over the Home / Detail picture the bar is a slim, soft shade rather than a thick dark band. */
 @media (min-width: 721px) {
   /* Over the picture there is no dark band any more: only the link pill and the profile chip have their own frosted background, and the logo gets a faint shadow so it reads on a bright picture. */
-  .topnav[data-transparent="true"]::before { background: none; }
+  .topnav[data-transparent="true"]::before, body:has(.wallpage) .topnav::before { background: none; }
   .topnav[data-transparent="true"] .topnav__logo .logo__img { filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.55)); }
   .topnav[data-transparent="true"] .topnav__logo.tvs:focus-visible .logo__img { filter: drop-shadow(0 0 7px rgba(25, 230, 255, 0.6)); }
 }

@@ -118,16 +118,13 @@ test.describe("browsing", () => {
     await expect(page).toHaveURL(/\/(sources|player)\/test\.arctv\.fixture\/TV_SHOW\/fxs1\/1\/1/);
   });
 
-  test("Movies: 8-column grid at 1920, infinite scroll loads further pages, sort pills reorder", async ({ page, request }) => {
+  test("Movies: rows of six, infinite scroll loads further pages, sort pills reorder", async ({ page, request }) => {
     const account = await newAccount("movies");
     await openSignedIn(page, account, "/movies");
     await expect(cards(page).first()).toBeVisible();
     const initial = await cards(page).count();
     expect(initial).toBe(100); // one addon page
-    if (test.info().project.name === "desktop-1920") {
-      const cols = await page.locator(".grid").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length);
-      expect(cols).toBe(8);
-    }
+    if (test.info().project.name === "desktop-1920") await expect(page.locator(".wall__row").first().locator(".card")).toHaveCount(6);
     await page.mouse.wheel(0, 20000);
     await expect.poll(() => cards(page).count(), { timeout: 15_000 }).toBeGreaterThan(100); // page 2 (skip=100)
     await page.getByRole("button", { name: "Highest Rated" }).click();
@@ -140,9 +137,9 @@ test.describe("browsing", () => {
     expect(bestLabels).toContain(await cards(page).first().getAttribute("aria-label"));
   });
 
-  test("posters fit 8 across at 1920 and 7 on a laptop (fewer on narrow windows) on every tab but Home and Search, whose pictures are larger", async ({ page }) => {
+  test("posters fit 6 across on Movies and TV Shows (4 on a tablet, 3 on a phone); Home and Search have larger pictures", async ({ page }) => {
     const project = test.info().project.name;
-    const expected = project.startsWith("desktop") ? 8 : project.startsWith("laptop") ? 7 : project.startsWith("tablet") ? 5 : 3;
+    const expected = project.startsWith("desktop") || project.startsWith("laptop") ? 6 : project.startsWith("tablet") ? 4 : 3;
     const account = await newAccount("posters");
     await openSignedIn(page, account);
     const fitsAcross = (locator: ReturnType<Page["locator"]>) => locator.evaluateAll((els: Element[]) => els.filter((el: Element) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).length);
@@ -156,7 +153,6 @@ test.describe("browsing", () => {
     for (const path of ["/movies", "/tv"]) {
       await page.goto(path);
       await expect(page.locator(".grid .card").first()).toBeVisible();
-      expect(await page.locator(".grid").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length), path).toBe(expected);
       const firstRowWidth = await page.locator(".grid .card__surface").evaluateAll((els) => { const top = els[0]!.getBoundingClientRect().top; return els.filter((el) => Math.abs(el.getBoundingClientRect().top - top) < 2 && el.getBoundingClientRect().right <= window.innerWidth + 1).length; });
       expect(firstRowWidth, path).toBe(expected);
     }
@@ -372,22 +368,22 @@ test.describe("browsing", () => {
     const account = await newAccount("keys");
     await openSignedIn(page, account, "/movies");
     await expect(cards(page).first()).toBeVisible();
-    await page.keyboard.press("ArrowDown"); // nothing focused yet → the screen's primary control (the Featured sort pill)
-    await expect(page.getByRole("button", { name: "Featured" })).toBeFocused();
+    await page.keyboard.press("ArrowDown"); // nothing focused yet → the screen's primary control (the chosen genre)
+    await expect(page.getByRole("button", { name: "All genres" })).toBeFocused();
     await page.keyboard.press("ArrowUp"); // UP from content returns to the *selected* nav item
     await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();
     await page.keyboard.press("ArrowDown"); // and DOWN from the nav bar lands on the primary control again
-    await expect(page.getByRole("button", { name: "Featured" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "All genres" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("button", { name: "Highest Rated" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Action" })).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowDown"); // → first poster
     await expect(cards(page).first()).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(cards(page).nth(1)).toBeFocused();
     await page.keyboard.press("ArrowDown"); // next grid row
-    const columns = await page.locator(".grid").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length);
-    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down
+    const columns = await page.locator(".wall__row").first().locator(".card").count();
+    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down, though the panel it left was three posters wide
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/detail\//);
   });
@@ -462,27 +458,23 @@ test.describe("browsing", () => {
     expect(await dialog.getByRole("button", { name: "Remove from Continue Watching" }).evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(120);
   });
 
-  test("Movies and TV Shows have a genre drop-down with Cinemeta's genres (no years); choosing one filters the grid and survives Back", async ({ page }) => {
-    const account = await newAccount("genrepick");
+  test("Movies and TV Shows have a line of Cinemeta's genres (no years); choosing one slides the white pill to it, filters the wall and survives Back", async ({ page }) => {
+    const account = await newAccount("genretabs");
     await openSignedIn(page, account, "/movies");
     const grid = page.locator(".grid .card__surface");
     await expect(grid.first()).toBeVisible({ timeout: 20_000 });
     const all = await grid.count();
-    const trigger = page.getByRole("button", { name: /All genres/ });
-    await expect(trigger).toBeVisible();
-    await trigger.click();
-    const list = page.getByRole("listbox", { name: "Genre" });
-    await expect(list).toBeVisible();
-    const names = await list.getByRole("option").allTextContents();
-    expect(names[0]).toBe("All genres");
-    expect(names.slice(1)).toEqual(["Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western"]);
-    await expect(list.getByRole("option", { name: "All genres" })).toHaveAttribute("aria-selected", "true");
-    await shot(page, "genre-dropdown");
+    const genres = page.getByRole("group", { name: "Genre" });
+    const tab = (name: string) => genres.getByRole("button", { name, exact: true });
+    expect(await genres.getByRole("button").allTextContents()).toEqual(["All genres", "Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western"]);
+    await expect(tab("All genres")).toHaveAttribute("aria-pressed", "true");
+    await expect(genres.locator(".stabs__pill")).toHaveAttribute("data-slide", "false");
 
-    await list.getByRole("option", { name: "Action" }).click();
-    await expect(list).toBeHidden();
+    await tab("Action").click();
     await expect(page).toHaveURL(/\/movies\?genre=Action$/);
-    await expect(page.getByRole("button", { name: "Action" })).toBeVisible();
+    await expect(tab("Action")).toHaveAttribute("aria-pressed", "true");
+    await expect(genres.locator(".stabs__pill")).toHaveAttribute("data-slide", "true"); // the same line stayed on the page while the titles were fetched
+    await expect.poll(async () => Math.abs((await genres.locator(".stabs__pill").boundingBox())!.x - (await tab("Action").boundingBox())!.x)).toBeLessThan(1.5);
     await expect.poll(() => grid.count(), { timeout: 20_000 }).toBeLessThan(all);
     expect(await grid.count()).toBeGreaterThan(0);
 
@@ -491,29 +483,45 @@ test.describe("browsing", () => {
     await expect(page).toHaveURL(/\/detail\//);
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/movies\?genre=Action$/);
-    await expect(page.getByRole("button", { name: "Action" })).toBeVisible();
+    await expect(tab("Action")).toHaveAttribute("aria-pressed", "true");
 
     // a genre this catalogue has nothing for, then back to everything
-    await page.getByRole("button", { name: "Action" }).click();
-    await page.getByRole("listbox", { name: "Genre" }).getByRole("option", { name: "Sport" }).click();
+    await tab("Sport").click();
     await expect(page.getByText("No Sport movies found right now.")).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("button", { name: "Sport" }).click();
-    await page.getByRole("listbox", { name: "Genre" }).getByRole("option", { name: "All genres" }).click();
+    await tab("All genres").click();
     await expect(page).toHaveURL(/\/movies$/);
     await expect.poll(() => grid.count(), { timeout: 20_000 }).toBe(all);
 
-    // Escape closes it without changing anything
-    await page.getByRole("button", { name: /All genres/ }).click();
-    await expect(page.getByRole("listbox", { name: "Genre" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox", { name: "Genre" })).toBeHidden();
-    await expect(page).toHaveURL(/\/movies$/);
+    // TV Shows has the three extra genres; one at the far end is in view when the page opens on it
+    await page.goto("/tv?genre=Game-Show");
+    await expect(tab("Game-Show")).toBeInViewport();
+    expect(await genres.getByRole("button").count()).toBe(23);
+  });
 
-    // TV Shows has the three extra genres
-    await page.goto("/tv");
-    await page.getByRole("button", { name: /All genres/ }).click();
-    await expect(page.getByRole("listbox", { name: "Genre" }).getByRole("option", { name: "Reality-TV" })).toBeVisible();
-    expect(await page.getByRole("listbox", { name: "Genre" }).getByRole("option").count()).toBe(23);
+  test("Movies: pointing at a poster opens it three wide in place, the last one to the left, and every other title comes back where it was", async ({ page }) => {
+    const account = await newAccount("wall");
+    await openSignedIn(page, account, "/movies");
+    const row = page.locator(".wall__row").first();
+    const cards = row.locator(".card__surface");
+    await expect(cards).toHaveCount(6);
+    await page.mouse.move(5, 5);
+    const places = () => cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    const rest = await places();
+    const next = page.locator(".wall__row").nth(1).locator(".card__surface").first();
+    const below = (await next.boundingBox())!;
+    for (const index of [1, 5]) {
+      await cards.nth(index).hover();
+      await expect(row.locator(".card").nth(index)).toHaveAttribute("data-open", "true");
+      const unit = rest[1]! - rest[0]!;
+      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.width - (rest[2]! - rest[0]! + (await cards.nth(index === 1 ? 0 : 4).boundingBox())!.width))).toBeLessThan(2);
+      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.x - (rest[0]! + unit * Math.min(index, 3)))).toBeLessThan(2);
+      await expect(row.locator(".card").nth(index).locator(".panel__facts")).toContainText(/^Movie/);
+      expect((await next.boundingBox())!.y).toBe(below.y); // nothing below moves
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await page.mouse.move(5, 5);
+      await expect(row.locator(".card[data-open]")).toHaveCount(0);
+      await expect.poll(places).toEqual(rest);
+    }
   });
 
   test("the Trailer button is on the Detail page from the first paint — dimmed while it looks the trailer up, live once found", async ({ page, context }) => {
