@@ -115,6 +115,11 @@ test.describe("Home's rows open a title in place", () => {
       const json = (await response.json()) as { metas?: object[] };
       return route.fulfill({ response, json: { ...json, metas: json.metas?.map((m) => ({ ...m, trailerStreams: ids.map((ytId) => ({ ytId })) })) } });
     });
+    await page.route("**/meta/movie/**", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { meta?: object };
+      return route.fulfill({ response, json: { ...json, meta: json.meta && { ...json.meta, trailerStreams: ids.map((ytId) => ({ ytId })) } } });
+    });
     return asked;
   };
 
@@ -142,6 +147,45 @@ test.describe("Home's rows open a title in place", () => {
 
     await page.mouse.move(2, 2);
     await expect(page.locator(".panel__trailer")).toHaveCount(0);
+  });
+
+  test("a movie's page: the picture has the logo and plays the trailer by itself, and stops when it is scrolled away or a popup covers it", async ({ page }) => {
+    await withTrailers(page, ["goodxxxxxxx"]);
+    const account = await newAccount("pagetrailer");
+    await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
+    const box = page.locator(".dwide__picture");
+    await expect(box.locator(".dwide__mark")).toBeVisible();
+    await expect(box.locator(".card__img")).toBeVisible();
+    await expect(box.locator('iframe[src*="goodxxxxxxx"]')).toHaveCount(1);
+    await expect(box.locator(".panel__trailer")).toHaveCSS("opacity", "0"); // unseen while YouTube's pause icon is on it
+    await expect(box).toHaveAttribute("data-playing", "true", { timeout: 10_000 });
+    await expect(box.locator(".panel__trailer")).toHaveCSS("opacity", "1");
+    await expect(box.locator(".dwide__mark")).toBeVisible(); // still on top of the trailer
+    const player = page.frames().find((f) => f.url().includes("goodxxxxxxx"))!;
+    expect(await player.evaluate("got")).not.toContain("unMute");
+    await box.getByRole("button", { name: "Turn the trailer's sound on" }).click();
+    await expect.poll(() => player.evaluate("got")).toContain("unMute");
+
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(box.locator("iframe")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(box.locator("iframe")).toHaveCount(1);
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" as ScrollBehavior }));
+    await expect(box.locator("iframe")).toHaveCount(0);
+  });
+
+  test("a movie's page plays no trailer when Settings turns them off", async ({ page }) => {
+    const asked = await withTrailers(page, ["goodxxxxxxx"]);
+    const account = await newAccount("pagequiet");
+    await openSignedIn(page, account, "/settings/home-rows");
+    await page.getByRole("switch", { name: "Autoplay trailers" }).click();
+    await page.goto("/detail/test.arctv.fixture/MOVIE/fxm1");
+    await expect(page.locator(".dwide__mark")).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect(asked).toHaveLength(0);
   });
 
   test("no trailer when none will play, when Settings turns them off, or for reduced motion", async ({ page }) => {

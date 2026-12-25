@@ -151,6 +151,7 @@ function DetailContent({ content, similar, providerId, trailer, releaseDate }: {
         feedback={hasPlus ? feedback ?? "none" : canOffer ? "offer" : null}
         onFeedback={(value) => (hasPlus ? toggleFeedback(content, value) : usePlusInvite.getState().open("picked"))}
         nextEpisode={firstEpisode}
+        covered={downloading || plusPopup}
         episodes={{ statuses, downloaded, onSetWatched: signedIn ? setWatched : undefined, onDownload: openDownload, onPlay: (e) => goPlay(e.seasonNumber, e.episodeNumber) }}
       >
         {popups}
