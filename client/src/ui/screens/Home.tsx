@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { MdAdd, MdCheck, MdInfo, MdPause, MdPlayArrow, MdTheaters } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import type { Content, HomeSection } from "../../domain/types";
@@ -17,6 +17,7 @@ import { useMyList } from "../../state/myList";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { ArcButton, IconButton } from "../components/Buttons";
 import { LazyRow } from "../components/LazyRow";
+import { HomeGlow } from "../components/HomeGlow";
 import { StreamingTiles } from "../components/StreamingTiles";
 import { HeroSkeleton, HomeSkeleton } from "../components/Skeletons";
 import { FullScreenError, HomeEmptyState } from "../components/States";
@@ -32,7 +33,7 @@ type Leaving = { index: number; dir: "next" | "prev" };
  * title and a line of facts; hovering it (or moving keyboard focus into it) opens the description and the buttons. Touch screens, which cannot
  * hover, always show them. Phones keep the full-width poster hero. The dots jump to a title.
  */
-function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | null) => void }) {
+function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string | null) => void }) {
   const navigate = useNavigate();
   const saved = useSavedIds();
   const toggle = useAccountAction(useMyList((s) => s.toggle));
@@ -74,17 +75,9 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
   }, [leaving]);
 
   const current = items[index % items.length];
-  // the soft light behind the hero follows the title on show; a picture without a readable colour leaves the page neutral
+  // the light behind the hero follows the title on show
   const currentBackdrop = current?.backdropUrl ?? null;
-  useEffect(() => {
-    let live = true;
-    if (!currentBackdrop) onColor(null);
-    else void backdropColor(currentBackdrop).then((c) => live && onColor(c ? toCss(c) : null));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentBackdrop]);
+  useEffect(() => onPicture(currentBackdrop), [currentBackdrop, onPicture]);
   // one trailer lookup per slide, made when it comes into view (visitors without an account are asked to sign in when they press the button)
   const trailer = useTrailer(current, signedIn);
   if (!current) return null;
@@ -213,6 +206,20 @@ function Hero({ items, onColor }: { items: Content[]; onColor: (css: string | nu
   );
 }
 
+/** A phone's light behind the hero: one soft colour, taken from the picture on show. A picture without a readable colour leaves the page neutral. */
+function HomeWash({ url }: { url: string | null }) {
+  const [wash, setWash] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!url) setWash(null);
+    else void backdropColor(url).then((c) => live && setWash(c ? toCss(c) : null));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} style={wash ? ({ "--wash": wash } as CSSProperties) : undefined} />;
+}
+
 /** "Picked for you" goes right after Continue Watching (or first when there is none). */
 function withPicked(sections: HomeSection[], picked: HomeSection | null): HomeSection[] {
   if (!picked) return sections;
@@ -228,16 +235,18 @@ export function Home() {
   }, []);
 
   const wide = useWideLayout();
-  const [wash, setWash] = useState<string | null>(null);
+  const [picture, setPicture] = useState<string | null>(null);
+  const hero = state.kind === "success" ? state.hero : null;
+  const pictures = useMemo(() => (hero ?? []).map((item) => item.backdropUrl), [hero]);
   const rows = state.kind === "success" ? withPicked(state.sections, picked.section) : [];
   const tilesAt = rows[0]?.style === "CONTINUE_WATCHING" ? 1 : 0;
   if (state.kind === "loading") return <HomeSkeleton />;
   if (state.kind === "error") return <FullScreenError message={state.message} onRetry={reload} />;
   if (state.kind === "empty") return <div style={{ paddingTop: "var(--nav-h)" }}><HomeEmptyState /></div>;
   return (
-    <div className="home" style={wash ? ({ "--wash": wash } as CSSProperties) : undefined}>
-      {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onColor={setWash} />}
-      <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} />
+    <div className="home">
+      {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onPicture={setPicture} />}
+      {wide ? <HomeGlow url={picture} upcoming={pictures} /> : <HomeWash url={picture} />}
       <div className="home__rows">
         {/* the streaming-service tiles come right under the featured card; on a phone they sit above "Picked for you" (after Continue Watching when there is one) */}
         {wide ? <StreamingTiles /> : null}

@@ -97,6 +97,65 @@ test.describe("Home's rows open a title in place", () => {
     await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();
   });
 
+  // The pictures' server does not allow reading them (no CORS header), as Metahub's does not for many titles: there is light all the same.
+  const lightAround = async (page: Page, colors: [left: string, right: string]) => {
+    const png = Buffer.from(
+      await page.evaluate(([left, right]) => {
+        const ctx = Object.assign(document.createElement("canvas"), { width: 320, height: 180 }).getContext("2d")!;
+        ctx.fillStyle = left;
+        ctx.fillRect(0, 0, 160, 180);
+        ctx.fillStyle = right;
+        ctx.fillRect(160, 0, 160, 180);
+        return ctx.canvas.toDataURL("image/png").split(",")[1]!;
+      }, colors),
+      "base64",
+    );
+    await page.route("https://pictures.example/**", (route) => route.fulfill({ contentType: "image/png", body: png }));
+    await page.route("**/catalog/**", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { metas?: object[] };
+      return route.fulfill({ response, json: { ...json, metas: json.metas?.map((m) => ({ ...m, background: "https://pictures.example/a.png" })) } });
+    });
+  };
+  /** The colour on screen at a spot. */
+  const colorAt = async (page: Page, x: number, y: number) => {
+    const shot = (await page.screenshot({ clip: { x, y, width: 2, height: 2 } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const ctx = Object.assign(document.createElement("canvas"), { width: 2, height: 2 }).getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }, shot);
+  };
+
+  test("the featured card lights the page around it in the colours of each side of its picture", async ({ page }) => {
+    await lightAround(page, ["#c02010", "#1030c0"]);
+    const account = await newAccount("glow");
+    await openSignedIn(page, account);
+    await expect(page.locator('.home__light[data-on="true"]')).toHaveCount(1, { timeout: 20_000 });
+    await page.waitForTimeout(1600);
+    const width = page.viewportSize()!.width;
+    const [lr, , lb] = await colorAt(page, 8, 300);
+    const [rr, , rb] = await colorAt(page, width - 10, 300);
+    expect(lr! - lb!).toBeGreaterThan(30); // red at the left
+    expect(rb! - rr!).toBeGreaterThan(30); // blue at the right
+  });
+
+  test("a white picture's light stays dark enough for the menu's white text", async ({ page }) => {
+    await lightAround(page, ["#fff", "#fff"]);
+    const account = await newAccount("glowwhite");
+    await openSignedIn(page, account);
+    await expect(page.locator('.home__light[data-on="true"]')).toHaveCount(1, { timeout: 20_000 });
+    await page.waitForTimeout(1600);
+    for (const y of [4, 40]) {
+      const color = await colorAt(page, Math.round(page.viewportSize()!.width * 0.25), y);
+      expect(Math.min(...color)).toBeGreaterThan(60); // lit
+      expect(Math.max(...color)).toBeLessThanOrEqual(118); // white on this grey is 4.5 : 1
+    }
+  });
+
   // YouTube itself is never asked: a stand-in for its player answers, playing "good" ids and refusing the others.
   const withTrailers = async (page: Page, ids: string[]) => {
     const asked: string[] = [];
