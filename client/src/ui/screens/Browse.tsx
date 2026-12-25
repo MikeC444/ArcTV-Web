@@ -316,7 +316,7 @@ function WallPage({ title, pager, genres, genre, onGenre, emptyMessage }: { titl
   ) : items.length === 0 ? (
     <p className="page__empty">{emptyMessage}</p>
   ) : (
-    <PosterWall key={`${genre}|${sort}`} items={items} onLoadMore={pager.loadMore} onOpen={setLit} />
+    <PosterWall key={`${genre}|${sort}`} items={items} onLoadMore={pager.loadMore} onPoint={setLit} />
   );
   return (
     <div className="wallpage">
