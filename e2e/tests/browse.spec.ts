@@ -334,7 +334,11 @@ test.describe("browsing", () => {
     const order = await cards(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-contentid")));
     expect(order).toEqual(["fxm5", "fxm2"]); // newest added first
     await expect(page.locator(".card__watched")).toHaveCount(1);
-    await page.getByRole("button", { name: "Watched" }).click();
+    // the sort and the filter are lines of buttons, as on Movies
+    await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "A–Z" }).click();
+    const names = await page.locator(".wall .card__title").allTextContents();
+    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y)));
+    await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Watched" }).click();
     await expect(cards(page)).toHaveCount(1);
     await shot(page, "my-list");
 
@@ -496,6 +500,44 @@ test.describe("browsing", () => {
     await page.goto("/tv?genre=Game-Show");
     await expect(tab("Game-Show")).toBeInViewport();
     expect(await genres.getByRole("button").count()).toBe(23);
+  });
+
+  test("My List with nothing in it says so and leads to Movies", async ({ page }) => {
+    const account = await newAccount("emptylist");
+    await openSignedIn(page, account, "/my-list");
+    await expect(page.getByRole("heading", { name: "Your list is empty" })).toBeVisible();
+    await page.getByRole("button", { name: "Watched" }).click();
+    await expect(page.getByRole("heading", { name: "Nothing watched yet" })).toBeVisible();
+    await page.getByRole("button", { name: "All" }).click();
+    await page.getByRole("button", { name: "Browse Movies" }).click();
+    await expect(page).toHaveURL(/\/movies$/);
+  });
+
+  test("Movies: the background keeps its colours while the mouse crosses the posters, and changes once it settles", async ({ page }) => {
+    // every title has a picture of its own, so that each would bring a new light
+    await page.route(/\.(jpg|jpeg|png|webp)(\?.*)?$|images\.metahub/, (route) =>
+      route.request().resourceType() === "image" ? route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#a03020"/></svg>' }) : route.continue(),
+    );
+    const account = await newAccount("calm");
+    await openSignedIn(page, account, "/movies");
+    const cards = page.locator(".wall .card__surface");
+    await expect(cards.nth(5)).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(page.locator(".home__light")).toHaveCount(1, { timeout: 10_000 });
+    await page.waitForTimeout(2600); // the first light has faded in
+    await page.evaluate(() => {
+      const seen = window as unknown as { lights: number };
+      seen.lights = 0;
+      new MutationObserver((all) => all.forEach((m) => (seen.lights += m.addedNodes.length))).observe(document.querySelector(".home__glow")!, { childList: true });
+    });
+    const lights = () => page.evaluate(() => (window as unknown as { lights: number }).lights);
+    for (const index of [0, 1, 2, 3, 4, 5, 4, 3]) {
+      const box = (await cards.nth(index).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 2 });
+      await page.waitForTimeout(150);
+    }
+    expect(await lights()).toBe(0);
+    await expect.poll(lights).toBe(1); // it stayed on the last one
   });
 
   test("Movies: pointing at a poster lifts it and shows its facts; it covers no other poster and none of them moves", async ({ page }) => {

@@ -818,7 +818,7 @@
 
   /* the light the card throws around it (HomeGlow.tsx): a tiny picture without detail, stretched from the top of the page to well below the card, where it fades out */
   .home__glow { --spill: calc(240 * var(--dp)); position: absolute; top: 0; left: 0; right: 0; height: calc(var(--nav-h) + var(--card-h) + var(--spill)); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); }
-  .home__light { position: absolute; inset: 0; width: 100%; height: 100%; animation: homeLight 1200ms var(--ease) both; }
+  .home__light { position: absolute; inset: 0; width: 100%; height: 100%; animation: homeLight var(--glow-ms, 1200ms) var(--ease) both; }
   @keyframes homeLight { from { opacity: 0; } }
 
   .hero.hero--card { z-index: 1; margin: 0 var(--pad-x); min-height: 0; height: var(--card-h); border-radius: calc(26 * var(--dp)); background: var(--surface); isolation: isolate; box-shadow: 0 calc(18 * var(--dp)) calc(50 * var(--dp)) rgba(0, 0, 0, 0.45); }
@@ -1080,12 +1080,13 @@
   .dep__act { width: 36px; }
 }
 
-/* ── Movies and TV Shows on anything wider than a phone (PosterWall.tsx): a line of genres, then a wall of large posters ── */
+/* ── Movies, TV Shows and My List on anything wider than a phone (PosterWall.tsx): a line of genres, then a wall of large posters ── */
 @media (min-width: 721px) {
   .wallpage { position: relative; min-height: 100vh; padding-top: calc(var(--nav-h) + 22 * var(--dp)); }
   .wallpage > * { position: relative; }
   /* the light of the title that was pointed at last (HomeGlow), over the whole window */
   .wallpage > .home__glow { position: fixed; inset: 0; height: auto; -webkit-mask-image: linear-gradient(#000 20%, rgba(0, 0, 0, 0.45)); mask-image: linear-gradient(#000 20%, rgba(0, 0, 0, 0.45)); opacity: 0.72; }
+  .wallpage .home__light { animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); } /* starts and ends gently */
   .wallpage__head { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--dp)); padding: 0 var(--pad-x); }
   .wallpage__head h1 { margin: 0; font-size: calc(42 * var(--dp)); line-height: 1.15; font-weight: 800; }
 
