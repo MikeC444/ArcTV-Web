@@ -96,9 +96,9 @@ test.describe("settings", () => {
   test("changes made on the TV show up in the browser after a reload (account-wide sync)", async ({ page }) => {
     const account = await newAccount("tvsync");
     await openSignedIn(page, account, "/my-list");
-    await expect(page.getByText("Your list is empty.")).toBeVisible();
+    await expect(page.getByText("Your list is empty", { exact: true })).toBeVisible();
     await account.tv.post("/user/watchlist", { providerId: "test.arctv.fixture", contentId: "fxm8", contentType: "MOVIE", title: "Added On TV", posterUrl: `${ADDON}/img/poster/fxm8.svg`, backdropUrl: null, year: 2022, rating: 8.1, watched: false, updatedAt: new Date().toISOString() });
     await page.reload();
-    await expect(page.locator(".card__title", { hasText: "Added On TV" })).toBeVisible();
+    await expect(page.locator(".wall").getByRole("link", { name: /^Added On TV/ })).toBeVisible();
   });
 });

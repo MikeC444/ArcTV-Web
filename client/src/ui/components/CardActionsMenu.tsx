@@ -112,7 +112,7 @@ export function CardActionsMenu() {
     ) : null;
 
   return (
-    <div className="scrim cardmenu__scrim" data-beside={beside || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()} role="presentation">
+    <div className={wide ? "scrim cardmenu__scrim cardmenu__scrim--modern" : "scrim cardmenu__scrim"} data-beside={beside || undefined} onMouseDown={(e) => e.target === e.currentTarget && close()} role="presentation">
       {beside ? <div ref={light} className="cardmenu__light" /> : null}
       <div ref={menu} className="cardmenu" role="dialog" aria-modal="true" aria-label={`Actions for ${content.title}`} data-spatial-trap="true">
         <Surface className="cardmenu__close" radius="999px" ariaLabel="Close" onClick={close} clickSound="back">

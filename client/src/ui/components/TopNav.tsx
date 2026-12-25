@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { MdAnimation, MdArrowDropDown, MdHome, MdLiveTv, MdMovie, MdOutlineBookmarkBorder, MdSearch, MdSettings, MdTv } from "react-icons/md";
 import { isDetailPath, NAV_ITEMS, navItems, routes } from "../../lib/routes";
 import { useHasAnime, useHasLiveTv } from "../../state/hooks";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAuth } from "../../state/auth";
 import { activeProfileOf, useProfiles } from "../../state/profiles";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -40,7 +41,10 @@ function useSlidingPill(selectedTo: string | undefined, links: string) {
   useLayoutEffect(() => {
     const bar = nav.current;
     const el = pill.current;
-    if (!bar || !el) return undefined;
+    if (!bar || !el) {
+      last.current = { at: "" }; // the original layout has no pill; the next one starts afresh
+      return undefined;
+    }
     const place = () => {
       const link = bar.querySelector<HTMLElement>('.navitem[data-selected="true"]');
       const box = (of: HTMLElement) => `${of.offsetLeft} ${of.offsetTop} ${of.offsetWidth} ${of.offsetHeight}`;
@@ -72,7 +76,10 @@ function useSlidingPill(selectedTo: string | undefined, links: string) {
   return { nav, pill };
 }
 
-/** ui/home/TopNavBar.kt — who is watching, the links and the logo over a fade scrim (translucent over Home's hero). */
+/**
+ * ui/home/TopNavBar.kt — who is watching, the links and the logo over a fade scrim (translucent over Home's hero). The original layout (Settings → Layout)
+ * and phones have the logo first, every link as a word and who is watching last.
+ */
 export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const { pathname } = useLocation();
   const hasAnime = useHasAnime();
@@ -111,9 +118,10 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const profile = useProfiles((s) => (s.supported ? activeProfileOf(s) : undefined));
   const kids = profile?.kind === "kids";
   const items = guest ? navList.map((item) => (item.to === "/settings" ? { label: "Sign In", to: routes.auth } : item)) : kids ? navList.filter((item) => item.to !== "/settings" && item.to !== "/live") : navList;
+  const modern = useWideLayout();
   // the same on every page: who is watching at the left, search as an icon before the links, the logo at the right
-  const ordered = [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)];
-  const { nav, pill } = useSlidingPill(navList[selected]?.to, ordered.map((item) => item.label).join());
+  const ordered = !modern ? items : [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)];
+  const { nav, pill } = useSlidingPill(navList[selected]?.to, modern ? ordered.map((item) => item.label).join() : "");
   const logo = (
     <Link to="/" className="topnav__logo tvs" aria-label="Arc TV — Home" style={{ ["--tvs-radius" as string]: "6px", ["--tvs-border" as string]: "var(--text)" }}>
       <ArcLogo size="1em" />
@@ -129,25 +137,27 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
     </Link>
   ) : null;
   return (
-    <header className="topnav" data-transparent={transparent} data-top={atTop} data-scrolled={scrolled} role="banner">
-      {profileLink}
+    <header className={modern ? "topnav topnav--modern" : "topnav"} data-transparent={transparent} data-top={atTop} data-scrolled={scrolled} role="banner">
+      {modern ? profileLink : logo}
       <nav ref={nav} className="topnav__items hide-scroll" aria-label="Primary">
         {ordered.map((item) => {
           const active = item.to === navList[selected]?.to;
-          const asIcon = item.to === routes.search;
+          const asIcon = modern && item.to === routes.search;
           return (
             <Surface key={item.label} to={item.to} className="navitem" instantBorder noShadow borderColor="var(--text)" ariaLabel={asIcon ? item.label : undefined} ariaCurrent={active ? "page" : undefined} dataAttrs={{ selected: active, icon: asIcon || undefined, label: asIcon ? undefined : item.label }}>
               {asIcon ? <MdSearch aria-hidden="true" /> : item.label}
             </Surface>
           );
         })}
-        <span ref={pill} className="topnav__pill" aria-hidden="true" hidden>
-          <span className="topnav__copies">
-            {ordered.map((item) => (
-              <span key={item.label}>{item.to === routes.search ? <MdSearch /> : item.label}</span>
-            ))}
+        {modern ? (
+          <span ref={pill} className="topnav__pill" aria-hidden="true" hidden>
+            <span className="topnav__copies">
+              {ordered.map((item) => (
+                <span key={item.label}>{item.to === routes.search ? <MdSearch /> : item.label}</span>
+              ))}
+            </span>
           </span>
-        </span>
+        ) : null}
       </nav>
       {guest ? (
         <Link to={routes.auth} state={{ from: pathname }} className="topnav__signin">
@@ -158,7 +168,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
           <MdSettings aria-hidden="true" />
         </Link>
       )}
-      {logo}
+      {modern ? logo : profileLink}
       <nav className="tabbar" aria-label="Primary">
         {[...TABS.slice(0, 3), ...(hasAnime ? [ANIME_TAB] : []), ...(hasLiveTv && !kids ? [LIVE_TAB] : []), ...TABS.slice(3)].map((tab) => {
           const active = navList[selected]?.to === tab.to;
