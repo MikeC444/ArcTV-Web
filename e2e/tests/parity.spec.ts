@@ -122,6 +122,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(poster.width, 200 * DP); // much larger than the TV's 84dp so the poster is easy to see
     near(poster.height, 300 * DP);
 
+    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original"))); // the two panes are the original layout's
     await page.goto("/settings");
     await expect(page.locator(".settings__cat").first()).toBeVisible();
     const side = (await page.locator(".settings__side").boundingBox())!;

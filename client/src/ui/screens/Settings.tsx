@@ -20,6 +20,7 @@ import { activeProfileOf, useProfiles } from "../../state/profiles";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { RecommendationsPane } from "../components/RecommendationsPane";
 import { WatchStats } from "../components/WatchStats";
+import { SettingsHub, SettingsPage, type SettingsTab } from "../components/SettingsWide";
 import { useSmartPicking } from "../../state/smartPicking";
 import { useTrailerAutoplay } from "../../state/trailerAutoplay";
 import { useLayoutChoice, type LayoutChoice } from "../../state/layoutChoice";
@@ -34,7 +35,7 @@ import { Spinner } from "../components/States";
 import { Surface } from "../components/Surface";
 import { PRIVACY_URL } from "../../domain/links";
 
-type Tab = "account" | "layout" | "addons" | "home-rows" | "blocked-genres" | "plus" | "plus-settings" | "recommendations" | "stats" | "sounds" | "subtitles" | "audio";
+type Tab = SettingsTab;
 type Category = { id: Tab; icon: ReactNode; title: string; subtitle: string; /** Greyed out and not clickable without ArcTV Plus. */ plusOnly?: boolean; /** Still openable without Plus: the page shows a taste of it and what Plus adds. */ preview?: boolean; /** Not on phones. */ wideOnly?: boolean };
 const GROUPS: Array<{ label: string; items: Category[] }> = [
   {
@@ -71,7 +72,44 @@ const GROUPS: Array<{ label: string; items: Category[] }> = [
 const CATEGORIES: Category[] = GROUPS.flatMap((g) => g.items);
 const isTab = (value: string | undefined): value is Tab => CATEGORIES.some((c) => c.id === value);
 
-/** ui/settings/SettingsScreen.kt — a side navigation of grouped categories; the selected category's settings open beside it. */
+/** The tiles of the modern layout, each with what it is set to now. Account is not one of them: it is in the banner above them. */
+function ModernHub() {
+  const hasPlus = useHasPlus();
+  const paywall = usePlus((s) => s.paywall);
+  const addons = useAddons((s) => s.addons);
+  const blocked = useBlockedGenres((s) => s.genres);
+  const hidden = useSettings((s) => s.homeRows.hiddenRowIds).filter((id) => !/^streaming(-on)?:/.test(id)).length;
+  const player = useSettings((s) => s.player);
+  const volume = useSettings((s) => s.navigationVolume);
+  const smart = useSmartPicking((s) => s.enabled);
+  const language = (code: string | null, none: string) => (code === null ? none : SUBTITLE_LANGUAGES.find((l) => l.code === code)?.label ?? code);
+  const off = addons.filter((a) => !a.enabled).length;
+  const values: Partial<Record<Tab, string>> = {
+    plus: hasPlus ? (paywall ? "You have Plus" : "Early access") : paywall ? "Free plan" : "Extra features",
+    "plus-settings": `Smart source picking ${smart ? "on" : "off"}`,
+    recommendations: "What shapes your picks",
+    stats: "How much you watch",
+    layout: "Modern",
+    addons: addons.length === 0 ? "None installed" : `${addons.length} installed${off ? `, ${off} off` : ""}`,
+    "home-rows": hidden === 0 ? "All rows on" : `${pluralize(hidden, "row")} off`,
+    "blocked-genres": blocked.length === 0 ? "Nothing blocked" : blocked.length > 2 ? `${blocked.slice(0, 2).join(", ")} and ${blocked.length - 2} more` : blocked.join(", "),
+    subtitles: player.subtitlesEnabled ? `On · ${language(player.defaultSubtitleLanguage, "System default")}` : "Off",
+    audio: language(player.defaultAudioLanguage, "Automatic"),
+    sounds: volume > 0 ? `Volume ${Math.round(volume * 100)}%` : "Off",
+  };
+  const order: Tab[] = ["plus", "stats", "layout", "addons", "home-rows", "blocked-genres", "subtitles", "audio", "sounds", "plus-settings", "recommendations"];
+  const tiles = order.map((id) => {
+    const { icon, title, plusOnly, preview } = CATEGORIES.find((c) => c.id === id)!;
+    const locked = plusOnly === true && !hasPlus && preview !== true;
+    return { id, icon, title, value: locked ? "Only with Plus" : values[id] ?? "", locked };
+  });
+  return <SettingsHub tiles={tiles} />;
+}
+
+/**
+ * ui/settings/SettingsScreen.kt — a side navigation of grouped categories; the selected category's settings open beside it. The modern layout has a page of
+ * tiles in its place (SettingsWide.tsx), and each category's settings on a page of their own.
+ */
 export function SettingsScreen() {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
@@ -82,13 +120,38 @@ export function SettingsScreen() {
   const groups = wideScreen ? GROUPS : GROUPS.filter((g) => !g.items.every((c) => c.wideOnly));
   const category = CATEGORIES.find((c) => c.id === selected)!;
   useEffect(() => {
-    document.title = `Settings · ${category.title} · Arc TV`;
-  }, [category]);
+    if (tab || !modern) document.title = `Settings · ${category.title} · Arc TV`; // the tiles set their own
+  }, [category, tab, modern]);
   // on a phone the categories scroll sideways: keep the open one in view
   useEffect(() => {
     document.querySelector<HTMLElement>('.settings__cat[data-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [selected]);
   if ((tab && !isTab(tab) && tab !== "addons") || (category.wideOnly && !wideScreen)) return <Navigate to="/settings" replace />;
+
+  const pane = (
+    <>
+      {selected === "account" ? <AccountPane /> : null}
+      {selected === "layout" ? <LayoutPane /> : null}
+      {selected === "addons" ? <AddonsPane /> : null}
+      {selected === "home-rows" ? <><TrailerAutoplayToggle /><HomeRowsPane /></> : null}
+      {selected === "blocked-genres" ? <BlockedGenresPane /> : null}
+      {selected === "plus" ? <PlusPane /> : null}
+      {selected === "plus-settings" ? <PlusSettingsPane /> : null}
+      {selected === "recommendations" ? <RecommendationsPane /> : null}
+      {selected === "stats" ? <WatchStats /> : null}
+      {selected === "sounds" ? <SoundsPane /> : null}
+      {selected === "subtitles" ? <SubtitlesPane /> : null}
+      {selected === "audio" ? <AudioPane /> : null}
+    </>
+  );
+  const subtitle = selected === "home-rows" && !modern ? "Choose which rows show up on Home" : selected === "sounds" && modern ? "The sounds of moving around and clicking" : category.subtitle;
+  if (modern && !tab) return <ModernHub />;
+  if (modern)
+    return (
+      <SettingsPage key={selected} title={category.title} subtitle={subtitle}>
+        <section className="setpanel" data-tab={selected} aria-label={category.title}>{pane}</section>
+      </SettingsPage>
+    );
 
   return (
     <div className="page">
@@ -118,21 +181,10 @@ export function SettingsScreen() {
             <span className="settings__headicon" aria-hidden="true">{category.icon}</span>
             <div>
               <h2 id="pane-title" className="t-title-lg" style={{ margin: 0 }}>{category.title}</h2>
-              <p className="t-body-sm c-text-2" style={{ margin: "2px 0 0" }}>{selected === "home-rows" && !modern ? "Choose which rows show up on Home" : category.subtitle}</p>
+              <p className="t-body-sm c-text-2" style={{ margin: "2px 0 0" }}>{subtitle}</p>
             </div>
           </header>
-          {selected === "account" ? <AccountPane /> : null}
-          {selected === "layout" ? <LayoutPane /> : null}
-          {selected === "addons" ? <AddonsPane /> : null}
-          {selected === "home-rows" ? <><TrailerAutoplayToggle /><HomeRowsPane /></> : null}
-          {selected === "blocked-genres" ? <BlockedGenresPane /> : null}
-          {selected === "plus" ? <PlusPane /> : null}
-          {selected === "plus-settings" ? <PlusSettingsPane /> : null}
-          {selected === "recommendations" ? <RecommendationsPane /> : null}
-          {selected === "stats" ? <WatchStats /> : null}
-          {selected === "sounds" ? <SoundsPane /> : null}
-          {selected === "subtitles" ? <SubtitlesPane /> : null}
-          {selected === "audio" ? <AudioPane /> : null}
+          {pane}
         </section>
       </div>
     </div>
@@ -636,7 +688,18 @@ function PlusSubscription() {
   );
 }
 
+/** An addon's own picture, or its first letter. */
+function AddonMark({ name, logo }: { name: string; logo?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="addon__mark" aria-hidden="true">
+      {logo && !failed ? <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
 function AddonsPane() {
+  const modern = useWideLayout();
   const addons = useAddons((s) => s.addons);
   const setEnabled = useAddons((s) => s.setEnabled);
   const remove = useAddons((s) => s.remove);
@@ -665,6 +728,7 @@ function AddonsPane() {
         <ul className="addons__list">
           {addons.map((addon) => (
             <li className="addon" key={addon.manifestUrl}>
+              {modern ? <AddonMark name={addon.manifest.name} logo={addon.manifest.logo} /> : null}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
                   <span className="t-title-md">{addon.manifest.name}</span>
@@ -710,6 +774,7 @@ function AddonsPane() {
 /** AddAddonScreen.kt — the Firestick pairs a phone over the LAN; in a browser you simply paste the manifest URL. */
 export function AddAddonScreen() {
   const install = useAddons((s) => s.install);
+  const modern = useWideLayout();
   const navigate = useNavigate();
   const [url, setUrl] = useState("");
   const [state, setState] = useState<{ kind: "idle" } | { kind: "installing" } | { kind: "success"; name: string } | { kind: "error"; message: string }>({ kind: "idle" });
@@ -730,33 +795,37 @@ export function AddAddonScreen() {
       setState({ kind: "error", message: (error as Error).message || "Couldn't install that addon." });
     }
   };
+  const form = (
+    <form
+      className="addaddon"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(url);
+      }}
+    >
+      <h2 className="t-title-lg" style={{ margin: 0 }}>Enter the manifest URL</h2>
+      <p className="t-body-sm c-text-2" style={{ margin: "6px 0 16px" }}>Paste the addon's link — <code>https://…/manifest.json</code> or a <code>stremio://</code> link.</p>
+      <label className="sr-only" htmlFor="addon-url">Addon manifest URL</label>
+      <input id="addon-url" className="mfield" type="url" inputMode="url" placeholder="https://example.com/manifest.json" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" spellCheck={false} data-autofocus="true" />
+      <div style={{ marginTop: 18 }}>
+        <ArcButton text="Install" icon={<MdCloudUpload />} variant="filled" type="submit" disabled={state.kind === "installing"} />
+      </div>
+      <div style={{ marginTop: 24 }} aria-live="polite">
+        {state.kind === "installing" ? <div style={{ display: "flex", gap: 10, alignItems: "center" }}><Spinner small /><span className="c-text-2 t-body-md">Installing…</span></div> : null}
+        {state.kind === "success" ? <p className="c-accent t-body-lg" style={{ margin: 0 }}>{state.name} installed ✓</p> : null}
+        {state.kind === "error" ? <p className="c-coral t-body-md" role="alert" style={{ margin: 0 }}>Couldn't install that addon: {state.message}</p> : null}
+      </div>
+      <div className="addaddon__suggest">
+        <p className="t-label-md c-text-2" style={{ margin: "0 0 8px" }}>Official</p>
+        <ArcButton text="Add Cinemeta (default catalogs)" icon={<MdExtension />} compact onClick={() => { setUrl(CINEMETA_MANIFEST_URL); void submit(CINEMETA_MANIFEST_URL); }} />
+      </div>
+    </form>
+  );
+  if (modern) return <SettingsPage title="Add Addon" subtitle="Bring in more movies and shows" backLabel="Back to Addons" backTo={routes.settings("addons")}><section className="setpanel" aria-label="Add Addon">{form}</section></SettingsPage>;
   return (
     <div className="page">
       <h1 className="t-display-md page__title">Add Addon</h1>
-      <form
-        className="addaddon"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(url);
-        }}
-      >
-        <h2 className="t-title-lg" style={{ margin: 0 }}>Enter the manifest URL</h2>
-        <p className="t-body-sm c-text-2" style={{ margin: "6px 0 16px" }}>Paste the addon's link — <code>https://…/manifest.json</code> or a <code>stremio://</code> link.</p>
-        <label className="sr-only" htmlFor="addon-url">Addon manifest URL</label>
-        <input id="addon-url" className="mfield" type="url" inputMode="url" placeholder="https://example.com/manifest.json" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" spellCheck={false} data-autofocus="true" />
-        <div style={{ marginTop: 18 }}>
-          <ArcButton text="Install" icon={<MdCloudUpload />} variant="filled" type="submit" disabled={state.kind === "installing"} />
-        </div>
-        <div style={{ marginTop: 24 }} aria-live="polite">
-          {state.kind === "installing" ? <div style={{ display: "flex", gap: 10, alignItems: "center" }}><Spinner small /><span className="c-text-2 t-body-md">Installing…</span></div> : null}
-          {state.kind === "success" ? <p className="c-accent t-body-lg" style={{ margin: 0 }}>{state.name} installed ✓</p> : null}
-          {state.kind === "error" ? <p className="c-coral t-body-md" role="alert" style={{ margin: 0 }}>Couldn't install that addon: {state.message}</p> : null}
-        </div>
-        <div className="addaddon__suggest">
-          <p className="t-label-md c-text-2" style={{ margin: "0 0 8px" }}>Official</p>
-          <ArcButton text="Add Cinemeta (default catalogs)" icon={<MdExtension />} compact onClick={() => { setUrl(CINEMETA_MANIFEST_URL); void submit(CINEMETA_MANIFEST_URL); }} />
-        </div>
-      </form>
+      {form}
     </div>
   );
 }

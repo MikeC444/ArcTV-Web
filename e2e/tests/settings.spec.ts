@@ -2,14 +2,55 @@ import { expect, test } from "@playwright/test";
 import { ADDON, ADDON_MANIFEST, newAccount, openSignedIn, shot } from "./helpers";
 
 test.describe("settings", () => {
-  test("two-pane layout with the TV categories plus Blocked Genres", async ({ page }) => {
-    const account = await newAccount("settings");
+  test("the modern layout opens on tiles that say what each page is set to; a page's arrow goes back to them", async ({ page }) => {
+    const account = await newAccount("tiles");
     await openSignedIn(page, account, "/settings");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeAttached();
+    await expect(page.locator(".settings__cat")).toHaveCount(0);
+    const tile = (name: string) => page.locator(".settile", { hasText: name });
+    for (const name of ["ArcTV Plus", "Your stats", "Layout", "Addons", "Home Rows", "Blocked Genres", "Subtitles", "Audio", "Sounds", "Plus settings", "Recommendations", "Privacy"]) await expect(tile(name)).toBeVisible();
+    await expect(tile("Addons")).toContainText("1 installed");
+    await expect(tile("Subtitles")).toContainText("On · System default");
+    await expect(tile("Blocked Genres")).toContainText("Nothing blocked");
+    await shot(page, "settings");
+
+    // change something, and its tile says so
+    await tile("Subtitles").click();
+    await expect(page).toHaveURL(/\/settings\/subtitles$/);
+    await expect(page.getByRole("heading", { name: "Subtitles", level: 2 })).toBeVisible();
+    await page.getByRole("radio", { name: "Spanish" }).click();
+    await page.getByRole("button", { name: "Back to Settings" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(tile("Subtitles")).toContainText("On · Spanish");
+    await tile("Blocked Genres").click();
+    await page.getByRole("button", { name: "Horror" }).click();
+    await page.goBack(); // the browser's own Back does the same
+    await expect(tile("Blocked Genres")).toContainText("Horror");
+
+    // the banner's Account button; and a page opened by its address has the arrow too
+    await page.getByRole("region", { name: "Your profile" }).getByRole("button", { name: "Account" }).click();
+    await expect(page.getByText(account.email)).toBeVisible();
+    await page.goto("/settings/sounds");
+    await page.getByRole("button", { name: "Back to Settings" }).click();
+    await expect(tile("Sounds")).toBeVisible();
+  });
+
+  test("the banner signs out", async ({ page }) => {
+    await openSignedIn(page, await newAccount("tilesout"), "/settings");
+    await page.getByRole("region", { name: "Your profile" }).getByRole("button", { name: "Sign Out" }).click();
+    await expect(page).toHaveURL(/\/auth$/);
+  });
+
+  test("the original layout has two panes with the TV categories plus Blocked Genres", async ({ page }) => {
+    const account = await newAccount("settings");
+    await openSignedIn(page, account, "/");
+    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original")));
+    await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     for (const name of ["Account", "Addons", "Home Rows", "Blocked Genres", "Sounds", "Subtitles"]) await expect(page.locator(".settings__cat", { hasText: name })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Account", level: 2 })).toBeVisible();
     await expect(page.getByText("Manage your ArcTV account")).toBeVisible();
-    await shot(page, "settings");
+    await expect(page.locator(".settile")).toHaveCount(0);
   });
 
   test("addons: install by URL (even one without CORS), toggle, remove — all synced to the account", async ({ page }) => {
