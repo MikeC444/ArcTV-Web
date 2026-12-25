@@ -429,7 +429,7 @@ function TrailerAutoplayToggle() {
       <Surface className="homerow__toggle" scale={1.02} borderColor="var(--text)" onClick={() => setEnabled(!enabled)} role="switch" ariaLabel="Autoplay trailers" ariaChecked={enabled}>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span className="t-body-md" style={{ display: "block", color: enabled ? "var(--text)" : "var(--text-2)" }}>Autoplay trailers</span>
-          <span className="t-label-sm c-text-3" style={{ display: "block" }}>Rest the mouse on a title on Home and its trailer plays, without sound until you turn it on. Trailers come from YouTube.</span>
+          <span className="t-label-sm c-text-3" style={{ display: "block" }}>Rest the mouse on a title on Home, or open a movie, and its trailer plays, without sound until you turn it on. Trailers come from YouTube.</span>
         </span>
         <Switch checked={enabled} white />
       </Surface>

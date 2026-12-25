@@ -13,7 +13,7 @@ const MAX_TRIES = 3;
 /** YouTube lays its own pause icon and title over the first four seconds of any video, and has no way to turn them off: they play out unseen, behind the picture. */
 const CLEAR_MS = 4000;
 
-/** How long a title stays open before its trailer is fetched, unseen at first: it is on screen about five seconds later. */
+/** How long a title stays open (a panel on Home, or a film's page) before its trailer is fetched, unseen at first: it is on screen about five seconds later. */
 const TRAILER_MS = 200;
 
 const NOT_STARTED = -1;

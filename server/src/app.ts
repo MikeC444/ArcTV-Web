@@ -134,7 +134,7 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}): Ex
           "media-src": ["'self'", "blob:", "https:", "http:"],
           "connect-src": ["'self'", "https:", "http:", ...config.extraConnectSrc],
           "font-src": ["'self'", "data:"],
-          "frame-src": ["https://www.youtube-nocookie.com"], // the trailers on Home, and nothing else
+          "frame-src": ["https://www.youtube-nocookie.com"], // the trailers on Home and on a film's page, and nothing else
           "worker-src": ["'self'", "blob:"],
           "manifest-src": ["'self'"],
           ...(config.isProduction ? { "upgrade-insecure-requests": [] } : {}),

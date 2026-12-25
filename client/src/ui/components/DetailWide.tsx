@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MdAdd, MdCheck, MdCheckCircle, MdDownload, MdOutlineCheckCircle, MdOutlineThumbDown, MdOutlineThumbUp, MdPerson, MdPlayArrow, MdTheaters, MdThumbDown, MdThumbUp } from "react-icons/md";
+import { MdAdd, MdCheck, MdCheckCircle, MdDownload, MdOutlineCheckCircle, MdOutlineThumbDown, MdOutlineThumbUp, MdPerson, MdPlayArrow, MdTheaters, MdThumbDown, MdThumbUp, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 import { episodeKey, type EpisodeStatus } from "../../domain/episodeProgress";
 import type { Content, Episode, Season } from "../../domain/types";
 import { formatRuntime, pluralize } from "../../lib/format";
@@ -7,6 +7,7 @@ import { sharpBackdrop } from "../../lib/imageSize";
 import { routes } from "../../lib/routes";
 import { BackButton } from "./BackButton";
 import { metahub, Picture } from "./HomePanel";
+import { PanelTrailer, usePanelTrailer } from "./PanelTrailer";
 import { ScrollRow } from "./ScrollRow";
 import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
@@ -40,6 +41,8 @@ interface DetailWideProps {
   /** The episode the Play button plays. */
   nextEpisode?: Episode;
   episodes: EpisodeActions;
+  /** A popup is over the page: the trailer in the picture stops. */
+  covered: boolean;
   /** Popups. */
   children?: ReactNode;
 }
@@ -48,7 +51,7 @@ interface DetailWideProps {
  * A title's page on anything wider than a phone, in the arrangement of the Search page: what it is and a menu of what can be done with it stay at the left;
  * the cast is under that menu; at the right a show has its episodes as a list, a film its picture, and both more titles like it. Phones keep the page in Detail.tsx.
  */
-export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, trailer, onDownload, inList, onToggleList, watched, onToggleWatched, feedback, onFeedback, nextEpisode, episodes, children }: DetailWideProps) {
+export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, trailer, onDownload, inList, onToggleList, watched, onToggleWatched, feedback, onFeedback, nextEpisode, episodes, covered, children }: DetailWideProps) {
   const [active, setActive] = useState<string | null>(null);
   const side = useRef<HTMLDivElement>(null);
   // the column stays in view while the page scrolls; one taller than the window first scrolls to its end (its height goes into where it sticks, see .dwide__side)
@@ -62,7 +65,6 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
   const isShow = content.type === "TV_SHOW";
   const seasons = content.seasons.filter((s) => s.seasonNumber > 0).length;
   const own = content.backdropUrl !== content.posterUrl ? content.backdropUrl : null;
-  const pictures = [sharpBackdrop(own), own, metahub("background", content.id), content.posterUrl];
   const facts = [isShow ? "Show" : "Movie", releaseLabel, isShow ? (seasons ? pluralize(seasons, "Season") : null) : content.runtimeMinutes ? formatRuntime(content.runtimeMinutes).replace(/^0h /, "") : null].filter(Boolean);
   // names alone are one line of text; with photos or parts they are a row to scroll
   const castRow = content.cast.some((member) => member.photoUrl || member.role);
@@ -114,13 +116,38 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
         {isShow && content.seasons.length > 0 ? (
           <Episodes seasons={content.seasons} next={nextEpisode} {...episodes} />
         ) : (
-          <div className="dwide__picture" aria-hidden="true">
-            <Picture className="card__img" sources={pictures} />
-          </div>
+          <BigPicture content={content} sources={[sharpBackdrop(own), own, metahub("background", content.id), content.posterUrl]} covered={covered} />
         )}
         {similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** A film's picture with its logo. Its trailer plays over it by itself, as in Home's panels: silent until asked, and only while most of it is on screen. */
+function BigPicture({ content, sources, covered }: { content: Content; sources: (string | null)[]; covered: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(([entry]) => setInView(!!entry && entry.intersectionRatio >= 0.5), { threshold: 0.5 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { trailers, playing, setPlaying, sound, setSound } = usePanelTrailer(content, inView && !covered, null);
+  return (
+    <div ref={box} className="dwide__picture" data-playing={playing || undefined}>
+      <Picture className="card__img" sources={sources} />
+      {trailers.length ? <PanelTrailer ids={trailers} onPlaying={setPlaying} /> : null}
+      <div className="dwide__shade" />
+      <Picture className="dwide__mark" sources={[content.logoUrl, metahub("logo", content.id)]} fallback={<span className="dwide__mark dwide__mark--name clamp-2" aria-hidden="true">{content.title}</span>} />
+      {playing ? (
+        <button type="button" className="panel__sound" aria-label={sound ? "Turn the trailer's sound off" : "Turn the trailer's sound on"} title={sound ? "Sound off" : "Sound on"} onClick={() => setSound(!sound)}>
+          {sound ? <MdVolumeUp aria-hidden="true" /> : <MdVolumeOff aria-hidden="true" />}
+        </button>
+      ) : null}
     </div>
   );
 }
