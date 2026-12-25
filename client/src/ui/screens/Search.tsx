@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MdClose, MdHistory, MdSearch, MdSearchOff } from "react-icons/md";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { activeProviders } from "../../domain/registry";
 import { bestMatch, searchAnime, searchProviders, type AnimeSearchResults, type SearchResults } from "../../domain/search";
 import type { Content } from "../../domain/types";
-import { pluralize } from "../../lib/format";
+import { distinctBy, interleave, pluralize } from "../../lib/format";
 import { routes } from "../../lib/routes";
 import { focusElement } from "../../lib/spatialNav";
 import { useWideLayout } from "../../lib/useWideLayout";
@@ -15,8 +15,7 @@ import { stashDetailPreview } from "../../state/pendingDetail";
 import { useRecentSearches } from "../../state/recentSearches";
 import { sectionWithWatched, useWatchedIds } from "../../state/hooks";
 import { ContentCard } from "../components/ContentCard";
-import { ResultRow, SearchIdeas, TopResult } from "../components/SearchPanels";
-import { HeroSkeleton } from "../components/Skeletons";
+import { SearchIdeas, SearchNames, SearchStart, SearchTiles, SearchTilesSkeleton } from "../components/SearchWide";
 import { EmptyState, Spinner } from "../components/States";
 
 type SearchState =
@@ -53,9 +52,9 @@ export function SearchScreen() {
   const recents = useRecentSearches((s) => s.items);
   const generation = useRef(0);
   const wide = useWideLayout();
-  const [wash, setWash] = useState<string | null>(null);
+  /** The title being pointed at, in the list or among the pictures (wide layout). */
+  const [active, setActive] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const below = useRef<HTMLDivElement>(null);
 
   // On a computer the page opens ready to type in (not when coming back to results, nor on touch, where it would bring up the keyboard).
   useEffect(() => {
@@ -130,8 +129,14 @@ export function SearchScreen() {
   }, [state, blocked]);
   const suggestions = useMemo(() => [...shown.anime, ...shown.movies, ...shown.tvShows].slice(0, SUGGESTION_COUNT), [shown]);
   const animeIds = useMemo(() => new Set(shown.anime.map((c) => c.id)), [shown.anime]);
-  const top = useMemo(() => (wide && state.kind === "results" ? bestMatch(state.query, [shown.anime, shown.movies, shown.tvShows]) : null), [wide, state, shown]);
-  // a phone lists the first matches under the field; on anything wider the results themselves are right there
+  // wide layout: everything in one wall, the best match first and then the kinds in turn
+  const wall = useMemo(() => {
+    if (!wide || state.kind !== "results") return [];
+    const lists = [shown.anime, shown.movies, shown.tvShows];
+    const best = bestMatch(state.query, lists);
+    return distinctBy([...(best ? [best] : []), ...interleave(lists)], (c) => c.id);
+  }, [wide, state, shown]);
+  // a phone lists the first matches over the page; the wide layout has its own list of names
   const showSuggestions = !wide && open && query.trim().length >= 2 && suggestions.length > 0;
 
   const change = (value: string) => {
@@ -165,8 +170,11 @@ export function SearchScreen() {
     else runNow(query);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (wide && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      const next = event.key === "ArrowDown" ? below.current?.querySelector<HTMLElement>(".recent__term, .hero__actions button, .card__surface") : document.querySelector<HTMLElement>('.navitem[data-selected="true"]');
+    if (wide) {
+      // DOWN goes to the names under the field, RIGHT from the end of the text to the pictures, UP to the top bar
+      const field = event.currentTarget;
+      const to = event.key === "ArrowDown" ? ".searchpage .snames__item" : event.key === "ArrowUp" ? '.navitem[data-selected="true"]' : event.key === "ArrowRight" && field.selectionStart === field.value.length ? ".searchpage .card__surface" : null;
+      const next = to ? document.querySelector<HTMLElement>(to) : null;
       if (!next) return;
       event.preventDefault();
       event.nativeEvent.stopPropagation();
@@ -203,73 +211,102 @@ export function SearchScreen() {
         </p>
       </section>
     ) : null;
-  // the kind the top result belongs to comes first
-  const kinds = [{ title: "Anime", items: shown.anime }, { title: "Movies", items: shown.movies }, { title: "TV Shows", items: shown.tvShows }].sort((a, b) => Number(!!top && b.items.includes(top)) - Number(!!top && a.items.includes(top)));
   const none = state.kind === "none" || (state.kind === "results" && !hasResults);
-  return (
-    <div className={wide ? "home searchpage" : "page"} style={wide && wash ? ({ "--wash": wash } as CSSProperties) : undefined}>
-      {wide ? <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} /> : null}
-      <h1 className={wide ? "sr-only" : "t-display-md page__title"}>Search</h1>
-      <form className="search__bar" onSubmit={onSubmit} role="search">
-        <div className="sbar" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(false)}>
-          <label className="sr-only" htmlFor="q">
-            Search movies and TV shows
-          </label>
-          <div className="sbar__field">
-            <MdSearch aria-hidden="true" />
-            <input
-              id="q"
-              ref={input}
-              className="sbar__input"
-              type="search"
-              {...(wide
-                ? {}
-                : {
-                    role: "combobox",
-                    "aria-expanded": showSuggestions,
-                    "aria-controls": "search-suggestions",
-                    "aria-activedescendant": showSuggestions && highlight >= 0 ? `suggestion-${highlight}` : undefined,
-                    "aria-autocomplete": "list" as const,
-                  })}
-              value={query}
-              onChange={(e) => change(e.target.value)}
-              onFocus={() => setOpen(true)}
-              onKeyDown={onKeyDown}
-              placeholder="Search movies and TV shows"
-              autoComplete="off"
-              enterKeyHint="search"
-              data-autofocus="true"
-            />
-            {query ? (
-              <button type="button" className="sbar__clear" aria-label="Clear search" onClick={clear}>
-                <MdClose aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-          {showSuggestions ? (
-            <ul className="sbar__list" id="search-suggestions" role="listbox" aria-label="Matching titles">
-              {suggestions.map((c, i) => (
-                <li
-                  key={c.id}
-                  id={`suggestion-${i}`}
-                  role="option"
-                  aria-selected={i === highlight}
-                  className="sbar__option"
-                  data-active={i === highlight || undefined}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pick(c)}
-                  onMouseEnter={() => setHighlight(i)}
-                >
-                  {c.posterUrl ? <img className="sbar__thumb" src={c.posterUrl} alt="" referrerPolicy="no-referrer" /> : <span className="sbar__thumb" />}
-                  <span className="sbar__title">{c.title}</span>
-                  <span className="sbar__meta">{animeIds.has(c.id) ? "Anime" : c.type === "MOVIE" ? "Movie" : "TV Show"}{c.year ? ` · ${c.year}` : ""}</span>
-                </li>
-              ))}
-            </ul>
+  const noResults = <EmptyState icon={<MdSearchOff size={48} />} title="No results" message={`Nothing found for "${state.kind === "none" ? state.query : query.trim()}". Try a different search.`} />;
+  const form = (
+    <form className="search__bar" onSubmit={onSubmit} role="search">
+      <div className="sbar" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(false)}>
+        <label className="sr-only" htmlFor="q">
+          Search movies and TV shows
+        </label>
+        <div className="sbar__field">
+          <MdSearch aria-hidden="true" />
+          <input
+            id="q"
+            ref={input}
+            className="sbar__input"
+            type="search"
+            {...(wide
+              ? {}
+              : {
+                  role: "combobox",
+                  "aria-expanded": showSuggestions,
+                  "aria-controls": "search-suggestions",
+                  "aria-activedescendant": showSuggestions && highlight >= 0 ? `suggestion-${highlight}` : undefined,
+                  "aria-autocomplete": "list" as const,
+                })}
+            value={query}
+            onChange={(e) => change(e.target.value)}
+            onFocus={() => setOpen(true)}
+            onKeyDown={onKeyDown}
+            placeholder="Search movies and TV shows"
+            autoComplete="off"
+            enterKeyHint="search"
+            data-autofocus="true"
+          />
+          {query ? (
+            <button type="button" className="sbar__clear" aria-label="Clear search" onClick={clear}>
+              <MdClose aria-hidden="true" />
+            </button>
           ) : null}
         </div>
-      </form>
-      <div ref={below} aria-live={wide ? undefined : "polite"}>
+        {showSuggestions ? (
+          <ul className="sbar__list" id="search-suggestions" role="listbox" aria-label="Matching titles">
+            {suggestions.map((c, i) => (
+              <li
+                key={c.id}
+                id={`suggestion-${i}`}
+                role="option"
+                aria-selected={i === highlight}
+                className="sbar__option"
+                data-active={i === highlight || undefined}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(c)}
+                onMouseEnter={() => setHighlight(i)}
+              >
+                {c.posterUrl ? <img className="sbar__thumb" src={c.posterUrl} alt="" referrerPolicy="no-referrer" /> : <span className="sbar__thumb" />}
+                <span className="sbar__title">{c.title}</span>
+                <span className="sbar__meta">{animeIds.has(c.id) ? "Anime" : c.type === "MOVIE" ? "Movie" : "TV Show"}{c.year ? ` · ${c.year}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </form>
+  );
+
+  if (wide)
+    return (
+      <div className="searchpage" onClickCapture={(e) => wall.length > 0 && (e.target as Element).closest(".snames__item, .card__surface") && useRecentSearches.getState().add(query)}>
+        <h1 className="sr-only">Search</h1>
+        <div className="searchpage__side">
+          {form}
+          <div className="searchpage__names hide-scroll">{state.kind === "idle" || none ? <SearchStart onSearch={runNow} /> : wall.length ? <SearchNames items={wall} active={active} onActive={setActive} /> : null}</div>
+        </div>
+        <div className="searchpage__main">
+          {/* the results are far too much to read out as they change: one line says what there is */}
+          <p className="sr-only" role="status">
+            {state.kind === "searching" ? "Searching…" : wall.length && state.kind === "results" && !state.loading ? `${pluralize(wall.length, "result")} for ${state.query}` : ""}
+          </p>
+          {state.kind === "error" ? <p className="c-coral t-body-md" role="alert">{state.message}</p> : null}
+          {state.kind === "searching" ? <SearchTilesSkeleton /> : null}
+          {none ? noResults : null}
+          {wall.length ? <SearchTiles title="Movies & TV Shows" items={wall} active={active} onActive={setActive} /> : null}
+          {wall.length ? noAnime : null}
+          {state.kind === "results" && state.loading ? (
+            <div className="search__status">
+              <Spinner small /> <span className="c-text-2 t-body-sm">Still checking other addons…</span>
+            </div>
+          ) : null}
+          {state.kind === "idle" || none ? <SearchIdeas active={active} onActive={setActive} /> : null}
+        </div>
+      </div>
+    );
+  return (
+    <div className="page">
+      <h1 className="t-display-md page__title">Search</h1>
+      {form}
+      <div aria-live="polite">
         {state.kind === "idle" ? (
           <>
             {recents.length > 0 ? (
@@ -293,26 +330,20 @@ export function SearchScreen() {
                 </ul>
               </section>
             ) : null}
-            {wide ? <SearchIdeas /> : <p className="c-text-2 t-body-md page__pad">Search for movies and TV shows across your installed addons.</p>}
+            <p className="c-text-2 t-body-md page__pad">Search for movies and TV shows across your installed addons.</p>
           </>
         ) : null}
-        {/* on a wide page the results are far too much to read out as they change: one line says what there is */}
-        {wide ? (
-          <p className="sr-only" role="status">
-            {state.kind === "searching" ? "Searching…" : state.kind === "results" && hasResults && !state.loading ? `${pluralize(shown.anime.length + shown.movies.length + shown.tvShows.length, "result")} for ${state.query}` : ""}
-          </p>
-        ) : null}
-        {state.kind === "searching" && wide ? <HeroSkeleton /> : null}
-        {state.kind === "searching" && !wide ? (
+        {state.kind === "searching" ? (
           <div className="search__status page__pad">
             <Spinner small /> <span className="c-text-2 t-body-md">Searching…</span>
           </div>
         ) : null}
-        {state.kind === "results" && hasResults && wide ? (
+        {state.kind === "results" && hasResults ? (
           <div onClickCapture={() => useRecentSearches.getState().add(query)}>
-            {top ? <TopResult content={top} onColor={setWash} /> : null}
-            {kinds.map(({ title, items }) => (items.length ? <ResultRow key={`${title}:${state.query}`} title={title} items={items} /> : null))}
+            {shown.anime.length ? <ResultGrid title="Anime" items={shown.anime} watched={watched} /> : null}
             {noAnime}
+            {shown.movies.length ? <ResultGrid title="Movies" items={shown.movies} watched={watched} /> : null}
+            {shown.tvShows.length ? <ResultGrid title="TV Shows" items={shown.tvShows} watched={watched} /> : null}
             {state.loading ? (
               <div className="search__status page__pad">
                 <Spinner small /> <span className="c-text-2 t-body-sm">Still checking other addons…</span>
@@ -320,21 +351,7 @@ export function SearchScreen() {
             ) : null}
           </div>
         ) : null}
-        {state.kind === "results" && hasResults && !wide ? (
-          <div onClickCapture={() => useRecentSearches.getState().add(query)}>
-            {shown.anime.length ? <ResultGrid title="Anime" items={shown.anime} watched={watched} /> : null}
-            {noAnime}
-            {shown.movies.length ? <ResultGrid title="Movies" items={shown.movies} watched={watched} /> : null}
-            {shown.tvShows.length ? <ResultGrid title="TV Shows" items={shown.tvShows} watched={watched} /> : null}
-            {state.kind === "results" && state.loading ? (
-              <div className="search__status page__pad">
-                <Spinner small /> <span className="c-text-2 t-body-sm">Still checking other addons…</span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        {none ? <EmptyState icon={<MdSearchOff size={48} />} title="No results" message={`Nothing found for "${state.kind === "none" ? state.query : query.trim()}". Try a different search.`} /> : null}
-        {none && wide ? <SearchIdeas /> : null}
+        {none ? noResults : null}
         {state.kind === "error" ? <p className="c-coral t-body-md page__pad" role="alert">{state.message}</p> : null}
       </div>
     </div>

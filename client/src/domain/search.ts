@@ -91,7 +91,7 @@ export async function searchAnime(providers: CatalogProvider[], query: string, o
 const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /**
- * The one title to put forward for a search: the exact name first, then a name that starts with what was typed, then one that has it in it.
+ * The one title to put first for a search: the exact name first, then a name that starts with what was typed, then one that has it in it.
  * Within a list equals go by the addons' own order (most relevant first); a film and a show that fit equally well go by the newer one.
  */
 export function bestMatch(query: string, lists: Content[][]): Content | null {

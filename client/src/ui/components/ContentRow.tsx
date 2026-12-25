@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { HomeSection } from "../../domain/types";
 import { ContentCard } from "./ContentCard";
 import { HomePanel } from "./HomePanel";
@@ -13,12 +13,10 @@ interface ContentRowProps {
   headingLevel?: 2 | 3;
   /** Home on anything wider than a phone: tall panels without captions, each of which opens in place on hover or keyboard focus (see HomePanel). */
   panels?: boolean;
-  /** Shown beside the title. */
-  extra?: ReactNode;
 }
 
 /** ui/components/ContentRow.kt — titled horizontal row (poster size comes from --poster-cols); on desktop, hover arrows page it for mouse users. */
-export function ContentRow({ section, compact, headingLevel = 2, panels = false, extra }: ContentRowProps) {
+export function ContentRow({ section, compact, headingLevel = 2, panels = false }: ContentRowProps) {
   const [visible, setVisible] = useState(ROW_PAGE);
   const total = section.items.length;
 
@@ -33,22 +31,12 @@ export function ContentRow({ section, compact, headingLevel = 2, panels = false,
     if (el.scrollLeft + el.clientWidth * 3 > el.scrollWidth) setVisible((v) => (v < total ? Math.min(total, v + ROW_PAGE) : v));
   };
   const Heading = `h${headingLevel}` as "h2" | "h3";
-  const heading = (
-    <Heading className="row__title" style={{ margin: 0 }}>
-      {section.title}
-    </Heading>
-  );
 
   return (
     <section className="row" data-compact={compact || undefined} data-panels={panels || undefined} data-open={(panels && openId !== null) || undefined} aria-label={section.title}>
-      {extra ? (
-        <div className="row__head">
-          {heading}
-          {extra}
-        </div>
-      ) : (
-        heading
-      )}
+      <Heading className="row__title" style={{ margin: 0 }}>
+        {section.title}
+      </Heading>
       <ScrollRow label={section.title} className="row__scroller row__scroller--posters hide-scroll" contentKey={`${section.id}:${total}:${visible}`} centerOn=".card__surface" onMeasure={nearEnd} role="list">
         {section.items.slice(0, visible).map((content) => (
           <div role="listitem" key={content.id} style={{ display: "contents" }}>
