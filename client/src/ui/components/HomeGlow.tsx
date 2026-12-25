@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ambientLight } from "../../lib/ambientLight";
 
-/** The old light is taken away once the new one has faded in over it (a little longer than the fade of .home__light). */
-const FADE_MS = 1400;
+const FADE_MS = 1200;
+/** Lights on top of each other at most: the ones below have long been covered by then. */
+const MOST_LIGHTS = 8;
 
 interface Light {
   key: number;
   map: HTMLCanvasElement | null;
 }
 
-/** The light Home's featured card throws on the page around it (see ambientLight.ts), fading from one title's to the next's. Wider than a phone only. */
-export function HomeGlow({ url, upcoming }: { url: string | null; upcoming: readonly (string | null | undefined)[] }) {
+/**
+ * The light Home's featured card throws on the page around it (see ambientLight.ts), fading from one title's to the next's in `fadeMs`. Wider than a phone only.
+ * When the next one comes before the last has faded in, all of them stay until the newest covers them: taking a half-faded one's ground away would show as a flash.
+ */
+export function HomeGlow({ url, upcoming, fadeMs = FADE_MS }: { url: string | null; upcoming: readonly (string | null | undefined)[]; fadeMs?: number }) {
   const [lights, setLights] = useState<Light[]>([]);
   const count = useRef(0);
   useEffect(() => {
@@ -20,14 +24,14 @@ export function HomeGlow({ url, upcoming }: { url: string | null; upcoming: read
       if (!live) return;
       count.current += 1;
       const light = { key: count.current, map };
-      setLights((list) => [...list.slice(-1), light]);
-      timer = window.setTimeout(() => setLights([light]), FADE_MS);
+      setLights((list) => [...list.slice(1 - MOST_LIGHTS), light]);
+      timer = window.setTimeout(() => setLights([light]), fadeMs + 200);
     });
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [url]);
+  }, [url, fadeMs]);
   // the other titles' lights are worked out ahead of their turn, one after another
   useEffect(() => {
     let live = true;
@@ -39,7 +43,7 @@ export function HomeGlow({ url, upcoming }: { url: string | null; upcoming: read
     };
   }, [upcoming]);
   return (
-    <div className="home__glow" aria-hidden="true">
+    <div className="home__glow" aria-hidden="true" style={{ "--glow-ms": `${fadeMs}ms` } as CSSProperties}>
       {lights.map((light) => (
         <LightCanvas key={light.key} map={light.map} />
       ))}

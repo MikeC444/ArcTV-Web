@@ -11,14 +11,38 @@ import { length, metahub, Picture } from "./HomePanel";
 import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
 
-/** How long the mouse rests on a poster before the rest of its details are fetched and the page takes on its colours, so that crossing the page does neither. */
+/** How long the mouse rests on a poster before the rest of its details are fetched, so that crossing the page fetches nothing. */
 const REST_MS = 180;
+/** And before the page starts to take on its colours: only once the mouse has settled and the page is not being scrolled, or the background would flicker through every title on the way. */
+const SETTLE_MS = 600;
 
 /**
- * Movies and TV Shows on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
- * and facts at its foot (all in the CSS): it covers none of the others and none of them moves.
+ * Movies, TV Shows and My List on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
+ * and facts at its foot (all in the CSS): it covers none of the others and none of them moves. `onSettle` tells which one has been pointed at for a while.
  */
-export function PosterWall({ items, onLoadMore, onPoint }: { items: Content[]; onLoadMore?: () => void; onPoint: (content: Content) => void }) {
+export function PosterWall({ items, onLoadMore, onSettle }: { items: Content[]; onLoadMore?: () => void; onSettle: (content: Content) => void }) {
+  const pointed = useRef<Content | null>(null);
+  const settle = useRef<number | null>(null);
+  const wait = useCallback(() => {
+    if (settle.current !== null) window.clearTimeout(settle.current);
+    settle.current = pointed.current ? window.setTimeout(() => pointed.current && onSettle(pointed.current), SETTLE_MS) : null;
+  }, [onSettle]);
+  const onPoint = useCallback(
+    (content: Content | null) => {
+      pointed.current = content;
+      wait();
+    },
+    [wait],
+  );
+  useEffect(() => {
+    const onScroll = () => pointed.current && wait(); // it starts again: posters pass under a resting mouse
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (settle.current !== null) window.clearTimeout(settle.current);
+    };
+  }, [wait]);
+
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
@@ -42,7 +66,7 @@ export function PosterWall({ items, onLoadMore, onPoint }: { items: Content[]; o
   );
 }
 
-const WallPoster = memo(function WallPoster({ content, onPoint }: { content: Content; onPoint: (content: Content) => void }) {
+const WallPoster = memo(function WallPoster({ content, onPoint }: { content: Content; onPoint: (content: Content | null) => void }) {
   const openMenu = useCardMenu((s) => s.open);
   const target = useCardTarget(content, false);
   // a catalogue often leaves out the length, or the number of seasons
@@ -54,15 +78,16 @@ const WallPoster = memo(function WallPoster({ content, onPoint }: { content: Con
     timer.current = null;
   }, []);
   useEffect(() => cancel, [cancel]);
-  const later = () => {
-    if (timer.current !== null) return;
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      setRested(true);
-      onPoint(content);
-    }, REST_MS);
+  const enter = () => {
+    onPoint(content);
+    cancel();
+    timer.current = window.setTimeout(() => setRested(true), REST_MS);
   };
-  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => event.pointerType === "mouse" && later();
+  const leave = () => {
+    onPoint(null);
+    cancel();
+  };
+  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => event.pointerType === "mouse" && enter();
 
   const isShow = content.type === "TV_SHOW";
   const seasons = (details?.seasons.length ? details.seasons : content.seasons).filter((s) => s.seasonNumber > 0).length;
@@ -71,7 +96,7 @@ const WallPoster = memo(function WallPoster({ content, onPoint }: { content: Con
   const facts = [(content.genres[0] ?? details?.genres[0])?.name, content.year ?? details?.year, isShow ? (seasons ? pluralize(seasons, "Season") : null) : runtime ? length(runtime) : null].filter(Boolean);
 
   return (
-    <div className="card" onPointerEnter={onPointerEnter} onPointerLeave={cancel} onFocus={(event) => event.target.matches(".card__surface:focus-visible") && later()} onBlur={cancel}>
+    <div className="card" onPointerEnter={onPointerEnter} onPointerLeave={leave} onFocus={(event) => event.target.matches(".card__surface:focus-visible") && enter()} onBlur={leave}>
       <Surface
         to={target}
         className="card__surface"

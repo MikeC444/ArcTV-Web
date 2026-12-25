@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MdExtension } from "react-icons/md";
+import { MdBookmarkBorder, MdCheckCircleOutline, MdExtension, MdMovie } from "react-icons/md";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GENRE_OPTIONS } from "../../domain/genreOptions";
 import { activeProviders, useProviders } from "../../domain/registry";
@@ -291,50 +291,84 @@ function TypeScreen({ title, type }: { title: string; type: ContentType }) {
 
 const ALL_GENRES = "";
 
-/** Movies / TV Shows on anything wider than a phone: the sort at the right of the heading, the genres in a line, and a wall of posters, lit by the one last pointed at. */
+/** Movies / TV Shows on anything wider than a phone. */
 function WallPage({ title, pager, genres, genre, onGenre, emptyMessage }: { title: string; pager: Pager; genres: string[]; genre: string | null; onGenre: (genre: string | null) => void; emptyMessage: string }) {
   const watched = useWatchedIds();
   const blocked = useBlockedSet();
   const navigate = useNavigate();
   const [sort, setSort] = useState<SortMode>("FEATURED");
-  const [lit, setLit] = useState<Content | null>(null);
   const items = useMemo(() => sortContent(withoutBlocked(pager.items, blocked), sort).map((c) => withWatched(c, watched)), [pager.items, sort, watched, blocked]);
   const tabs = useMemo(() => [{ id: ALL_GENRES, label: "All genres" }, ...genres.map((g) => ({ id: g, label: g }))], [genres]);
-  useEffect(() => {
-    document.title = `${title} · Arc TV`;
-  }, [title]);
-  // another list starts with the light of its own first title
-  useEffect(() => setLit(null), [genre, sort]);
-  const noAddons = pager.status !== "loading" && activeProviders().length === 0;
-  const light = lit ?? items[0];
-  const body = noAddons ? (
+  const loading = pager.status === "loading";
+  const noAddons = !loading && activeProviders().length === 0;
+  const instead = noAddons ? (
     <EmptyState icon={<MdExtension size={48} />} title="No addons installed" message="Install an addon to bring movies and TV shows into Arc TV." actionLabel="Browse Addons" actionIcon={<MdExtension />} onAction={() => navigate(routes.settings("addons"))} />
-  ) : pager.status === "loading" ? (
+  ) : loading ? (
     <PosterWallSkeleton />
   ) : pager.status === "error" ? (
     <FullScreenError message="Couldn't reach your installed addons. Check your connection and try again." onRetry={pager.retry} />
   ) : items.length === 0 ? (
     <p className="page__empty">{emptyMessage}</p>
-  ) : (
-    <PosterWall key={`${genre}|${sort}`} items={items} onLoadMore={pager.loadMore} onPoint={setLit} />
+  ) : null;
+  return (
+    <WallLayout
+      title={title}
+      sort={noAddons ? null : <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />}
+      tabs={noAddons ? null : <SlideTabs label="Genre" options={tabs} value={genre ?? ALL_GENRES} onChange={(g) => onGenre(g || null)} className="stabs--genres" primary />}
+      items={items}
+      listKey={`${genre}|${sort}`}
+      loading={loading}
+      onLoadMore={pager.loadMore}
+      instead={instead}
+    />
   );
+}
+
+/** How long the background takes from one title's colours to the next's. */
+const WALL_FADE_MS = 2200;
+const NONE_UPCOMING: readonly string[] = [];
+
+interface WallLayoutProps {
+  title: string;
+  sort: ReactNode;
+  tabs: ReactNode;
+  items: Content[];
+  /** Which list this is: another one starts at the light of its own first title. */
+  listKey: string;
+  /** The titles are on their way: the light stays as it is. */
+  loading?: boolean;
+  onLoadMore?: () => void;
+  /** Shown in place of the posters. */
+  instead: ReactNode;
+}
+
+/** Movies, TV Shows and My List on anything wider than a phone: the sort at the right of the heading, a line of choices, and a wall of posters, lit by the one last pointed at. */
+function WallLayout({ title, sort, tabs, items, listKey, loading, onLoadMore, instead }: WallLayoutProps) {
+  const [lit, setLit] = useState<{ listKey: string; content: Content } | null>(null);
+  const onSettle = useCallback((content: Content) => setLit({ listKey, content }), [listKey]);
+  useEffect(() => {
+    document.title = `${title} · Arc TV`;
+  }, [title]);
+  const light = lit?.listKey === listKey ? lit.content : items[0];
+  const url = (light?.backdropUrl !== light?.posterUrl ? light?.backdropUrl : null) ?? light?.posterUrl ?? null;
+  const last = useRef(url);
+  if (url || !loading) last.current = url;
   return (
     <div className="wallpage">
-      <HomeGlow url={(light?.backdropUrl !== light?.posterUrl ? light?.backdropUrl : null) ?? light?.posterUrl ?? null} upcoming={NONE_UPCOMING} />
+      <HomeGlow url={last.current} upcoming={NONE_UPCOMING} fadeMs={WALL_FADE_MS} />
       <div className="wallpage__head">
         <h1>{title}</h1>
-        {noAddons ? null : <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />}
+        {sort}
       </div>
-      {noAddons ? null : (
-        <ScrollRow label="genres" contentKey={genres.join()} className="wallpage__genres hide-scroll">
-          <SlideTabs label="Genre" options={tabs} value={genre ?? ALL_GENRES} onChange={(g) => onGenre(g || null)} className="stabs--genres" primary />
+      {tabs ? (
+        <ScrollRow label={`${title} choices`} contentKey={title} className="wallpage__genres hide-scroll">
+          {tabs}
         </ScrollRow>
-      )}
-      {body}
+      ) : null}
+      {instead ?? <PosterWall key={listKey} items={items} onLoadMore={onLoadMore} onSettle={onSettle} />}
     </div>
   );
 }
-const NONE_UPCOMING: readonly string[] = [];
 
 /**
  * The Anime tab: the anime catalogues of every installed addon that has them, in the order the addons rank them (not shuffled), with the genres those
@@ -384,6 +418,11 @@ const LIST_SORTS: Array<{ id: ListSort; label: string }> = [
   { id: "NEWEST", label: "Newest" },
 ];
 
+const LIST_FILTERS: Array<{ id: "ALL" | "WATCHED"; label: string }> = [
+  { id: "ALL", label: "All" },
+  { id: "WATCHED", label: "Watched" },
+];
+
 const sortSaved = (items: SavedListItem[], sort: ListSort): SavedListItem[] => {
   const recent = items.slice().reverse();
   if (sort === "RECENT") return recent;
@@ -401,6 +440,26 @@ export function MyListScreen() {
     const filtered = filter === "WATCHED" ? items.filter((i) => i.watched) : items;
     return sortSaved(filtered, sort).map(savedToContent);
   }, [items, filter, sort]);
+  const wide = useWideLayout();
+  const navigate = useNavigate();
+  const emptyMessage = filter === "WATCHED" ? "Nothing watched yet. Titles you finish will show up here." : "Your list is empty. Add titles from a Detail page or Home's featured title to see them here.";
+  if (wide)
+    return (
+      <WallLayout
+        title="My List"
+        sort={items.length ? <SlideTabs label="Sort by" options={LIST_SORTS} value={sort} onChange={setSort} className="stabs--sort" /> : null}
+        tabs={<SlideTabs label="Show" options={LIST_FILTERS} value={filter} onChange={setFilter} className="stabs--genres" primary />}
+        items={content}
+        listKey={`${filter}|${sort}`}
+        instead={
+          content.length ? null : filter === "WATCHED" ? (
+            <EmptyState icon={<MdCheckCircleOutline size={48} />} title="Nothing watched yet" message="Titles you finish will show up here." />
+          ) : (
+            <EmptyState icon={<MdBookmarkBorder size={48} />} title="Your list is empty" message="Add titles from their own page, from Home's featured title or from a poster's menu." actionLabel="Browse Movies" actionIcon={<MdMovie />} onAction={() => navigate(routes.movies)} />
+          )
+        }
+      />
+    );
   return (
     <Page
       title="My List"
@@ -411,7 +470,7 @@ export function MyListScreen() {
       ]}
     >
       {content.length === 0 ? (
-        <p className="page__empty">{filter === "WATCHED" ? "Nothing watched yet. Titles you finish will show up here." : "Your list is empty. Add titles from a Detail page or Home's featured title to see them here."}</p>
+        <p className="page__empty">{emptyMessage}</p>
       ) : (
         <ContentGrid items={content} />
       )}
