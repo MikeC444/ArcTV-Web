@@ -160,7 +160,8 @@ test.describe("Home's rows open a title in place", () => {
     await expect(box.locator(".panel__trailer")).toHaveCSS("opacity", "0"); // unseen while YouTube's pause icon is on it
     await expect(box).toHaveAttribute("data-playing", "true", { timeout: 10_000 });
     await expect(box.locator(".panel__trailer")).toHaveCSS("opacity", "1");
-    await expect(box.locator(".dwide__mark")).toBeVisible(); // still on top of the trailer
+    await expect(box.locator(".dwide__mark")).toHaveCSS("opacity", "0"); // the logo makes way for the trailer
+    await expect(page.locator(".dwide__side .dwide__title")).toBeVisible();
     const player = page.frames().find((f) => f.url().includes("goodxxxxxxx"))!;
     expect(await player.evaluate("got")).not.toContain("unMute");
     await box.getByRole("button", { name: "Turn the trailer's sound on" }).click();
@@ -169,6 +170,7 @@ test.describe("Home's rows open a title in place", () => {
     await page.getByRole("button", { name: "Download", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(box.locator("iframe")).toHaveCount(0);
+    await expect(box.locator(".dwide__mark")).toHaveCSS("opacity", "1"); // and is back with the picture
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(box.locator("iframe")).toHaveCount(1);

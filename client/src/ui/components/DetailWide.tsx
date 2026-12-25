@@ -125,7 +125,7 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
   );
 }
 
-/** A film's picture with its logo. Its trailer plays over it by itself, as in Home's panels: silent until asked, and only while most of it is on screen. */
+/** A film's picture with its logo. Its trailer plays in their place by itself, as in Home's panels: silent until asked, and only while most of it is on screen. */
 function BigPicture({ content, sources, covered }: { content: Content; sources: (string | null)[]; covered: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
