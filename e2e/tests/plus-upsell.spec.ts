@@ -53,7 +53,6 @@ test.describe("ArcTV Plus: prices and nudges for someone without Plus", () => {
     const account = await newAccount("likegate");
     await freeWithPaywall(page);
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
-    await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("button", { name: "Like, with ArcTV Plus" }).click();
     await expect(page.getByRole("heading", { name: "Tell ArcTV what you like." })).toBeVisible();
     await page.getByRole("button", { name: "Close" }).first().click();
@@ -100,7 +99,6 @@ test.describe("ArcTV Plus: prices and nudges for someone without Plus", () => {
   test("someone with Plus sees the real buttons and the full stats, never the teasers", async ({ page }) => {
     const account = await newAccount("hasplus"); // the paywall is off in the test backend: everyone has Plus (early access)
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
-    await page.getByRole("button", { name: "More options" }).click();
     await expect(page.getByRole("button", { name: "Like", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /with ArcTV Plus/ })).toHaveCount(0);
   });
