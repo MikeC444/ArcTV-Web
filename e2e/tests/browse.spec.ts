@@ -350,7 +350,7 @@ test.describe("browsing", () => {
     const account = await newAccount("menu");
     await account.tv.seedContinueWatching({ contentId: "fxm902", title: "Menu Movie" });
     await openSignedIn(page, account);
-    const cw = page.locator('.card[data-cw="true"] .card__surface').first();
+    const cw = page.locator('.row[aria-label="Continue Watching"] .card__surface').first();
     await cw.click({ button: "right" });
     const dialog = page.getByRole("dialog", { name: /Actions for/ });
     await expect(dialog).toBeVisible();
@@ -364,7 +364,7 @@ test.describe("browsing", () => {
     await expect(page.locator(".card__watched").first()).toBeVisible();
     await cw.click({ button: "right" });
     await page.getByRole("dialog").getByRole("button", { name: "Remove from Continue Watching" }).click();
-    await expect(page.locator('.card[data-cw="true"]')).toHaveCount(0);
+    await expect(page.locator('.row[aria-label="Continue Watching"] .card')).toHaveCount(0);
     await expect.poll(async () => (await account.tv.get("/user/continue-watching")).body.items.length).toBe(0);
   });
 
@@ -448,7 +448,7 @@ test.describe("browsing", () => {
     const account = await newAccount("menufit");
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "Menu Fit" });
     await openSignedIn(page, account);
-    await page.locator('.card[data-cw="true"] .card__surface').first().click({ button: "right" });
+    await page.locator('.row[aria-label="Continue Watching"] .card__surface').first().click({ button: "right" });
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     for (const name of [/Resume from/, "Mark as watched", "View details", "Remove from Continue Watching", "Choose source"]) {

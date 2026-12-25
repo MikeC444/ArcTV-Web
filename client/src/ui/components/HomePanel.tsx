@@ -22,11 +22,11 @@ const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
 export const metahub = (kind: "poster" | "background" | "logo", id: string) => (/^tt\d+$/.test(id) ? `https://images.metahub.space/${kind}/medium/${id}/img` : null);
 
 /** The first of `sources` that loads; `fallback` when none does. */
-export function Picture({ sources, className, lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; lazy?: boolean; fallback?: ReactNode }) {
+export function Picture({ sources, className, alt = "", lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; alt?: string; lazy?: boolean; fallback?: ReactNode }) {
   const [failed, setFailed] = useState<readonly string[]>([]);
   const src = sources.find((url) => !!url && !failed.includes(url));
   if (!src) return <>{fallback}</>;
-  return <img className={className} src={src} alt="" loading={lazy ? "lazy" : "eager"} decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => setFailed((list) => [...list, src])} />;
+  return <img className={className} src={src} alt={alt} loading={lazy ? "lazy" : "eager"} decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => setFailed((list) => [...list, src])} />;
 }
 
 interface HomePanelProps {
@@ -69,6 +69,13 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
     }, ms);
   };
   useEffect(() => cancel, [cancel]);
+
+  // The menu opens beside the poster, with the same picture at its top: the panel closes behind it.
+  const menuFrom = (element: HTMLElement) => {
+    cancel();
+    onOpenChange(content.id, false);
+    openMenu(content, element);
+  };
 
   // Opens on a real movement of the mouse only: the page scrolling a panel under a resting mouse does not count.
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -129,7 +136,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
         to={target}
         className="card__surface"
         onClick={() => stashDetailPreview(content)}
-        onLongPress={() => openMenu(content)}
+        onLongPress={menuFrom}
         ariaLabel={`${content.title}${content.year ? ` (${content.year})` : ""}${content.watched ? ", watched" : ""}`}
         dataAttrs={{ contentId: content.id }}
       >
@@ -167,7 +174,7 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
           {sound ? <MdVolumeUp aria-hidden="true" /> : <MdVolumeOff aria-hidden="true" />}
         </button>
       ) : null}
-      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={() => openMenu(content)}>
+      <button type="button" className="card__more" aria-label={`More options for ${content.title}`} aria-haspopup="dialog" onClick={(event) => menuFrom(event.currentTarget)}>
         <MdMoreVert aria-hidden="true" />
       </button>
       <div className="card__title">{content.title}</div>
