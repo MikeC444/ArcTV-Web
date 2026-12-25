@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MdAdd, MdCheck, MdClose, MdDelete, MdEdit, MdLock } from "react-icons/md";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { MdAdd, MdArrowBack, MdCheck, MdChildCare, MdClose, MdDelete, MdEdit, MdLock, MdLogout } from "react-icons/md";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AVATARS, avatarById, isValidPin, PIN_LENGTH, PROFILE_NAME_MAX, type Profile, type ProfileKind } from "../../domain/profiles";
 import { ApiClientError } from "../../lib/api";
+import { avatarTone } from "../../lib/avatarTone";
 import { routes } from "../../lib/routes";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { PlusInviteHost } from "../components/PlusPromo";
 import { usePlusInvite } from "../../state/plusInvite";
 import { useProfiles } from "../../state/profiles";
@@ -63,6 +65,10 @@ export function ProfilesScreen() {
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const modern = useWideLayout();
+  /** The picture whose colour lights the modern page: the last card pointed at, else the profile in use. */
+  const [lit, setLit] = useState<string | null>(null);
+  const light = lit ?? (profiles.find((p) => p.id === activeId) ?? profiles[0])?.avatar;
 
   useEffect(() => {
     document.title = `${managing ? "Manage profiles" : "Who's watching?"} · Arc TV`;
@@ -92,74 +98,126 @@ export function ProfilesScreen() {
   };
 
   const canAdd = supported && plus && profiles.length < limit;
+  const invite = !canAdd && ready && supported && !plus;
+  const cards = profiles.length + (canAdd || invite ? 1 : 0);
+  const labelOf = (profile: Profile) => `${managing ? "Edit " : ""}${profile.name}${profile.kind === "kids" ? ", kids profile" : ""}${profile.hasPin ? ", locked with a PIN" : ""}`;
 
   return (
-    <main className="profiles" id="main" aria-busy={!ready}>
+    <main className={modern ? "profiles profiles--modern" : "profiles"} id="main" aria-busy={!ready} style={modern && light ? avatarTone(light) : undefined}>
       <header className="profiles__top">
         <ArcLogo size={32} />
-        <button type="button" className="profiles__switch" onClick={() => void signOutAndWipe()}>
-          Switch account
-        </button>
+        {modern ? (
+          <ArcButton text="Switch account" icon={<MdLogout />} onClick={() => void signOutAndWipe()} />
+        ) : (
+          <button type="button" className="profiles__switch" onClick={() => void signOutAndWipe()}>
+            Switch account
+          </button>
+        )}
       </header>
       <div className="profiles__body">
-        <h1 className="t-display-md profiles__title">{managing ? "Manage profiles." : "Welcome back to ArcTV."}</h1>
-        <p className="profiles__ask">{managing ? "Choose a profile to change." : "Who's watching today?"}</p>
-        <p className="t-body-lg c-text-2 profiles__hint">{managing ? "Rename it, change its picture, lock it with a PIN or remove it." : "Choose your profile to pick up where you left off."}</p>
+        {modern ? (
+          <>
+            <h1 className="profiles__title">{managing ? "Manage profiles" : "Who's watching?"}</h1>
+            <p className="profiles__hint">{managing ? "Choose a profile to rename it, change its picture, lock it with a PIN or remove it" : "Choose your profile to pick up where you left off"}</p>
+          </>
+        ) : (
+          <>
+            <h1 className="t-display-md profiles__title">{managing ? "Manage profiles." : "Welcome back to ArcTV."}</h1>
+            <p className="profiles__ask">{managing ? "Choose a profile to change." : "Who's watching today?"}</p>
+            <p className="t-body-lg c-text-2 profiles__hint">{managing ? "Rename it, change its picture, lock it with a PIN or remove it." : "Choose your profile to pick up where you left off."}</p>
+          </>
+        )}
         {error ? (
           <p className="profiles__error" role="alert">
             {error}
           </p>
         ) : null}
 
-        <ul className="profiles__grid" aria-label="Profiles">
-          {profiles.map((profile) => (
-            <li key={profile.id}>
-              <Surface
-                className="profiletile"
-                radius="calc(14 * var(--dp))"
-                borderColor="var(--text)"
-                alwaysBorder={!managing && profile.id === activeId}
-                onClick={() => onTile(profile)}
-                disabled={busy}
-                ariaLabel={`${managing ? "Edit " : ""}${profile.name}${profile.kind === "kids" ? ", kids profile" : ""}${profile.hasPin ? ", locked with a PIN" : ""}`}
-                dataAttrs={{ autofocus: profile.id === activeId, current: profile.id === activeId }}
-              >
-                <ProfileAvatar avatar={profile.avatar} />
-                {profile.hasPin ? (
-                  <span className="profiletile__badge" aria-hidden="true">
-                    <MdLock />
-                  </span>
-                ) : null}
-                {managing ? (
-                  <span className="profiletile__edit" aria-hidden="true">
-                    <MdEdit />
-                  </span>
-                ) : null}
-              </Surface>
-              <div className="profiletile__name">{profile.name}</div>
-              {profile.kind === "kids" ? <div className="profiletile__kind">Kids</div> : null}
-            </li>
-          ))}
-          {canAdd ? (
-            <li>
-              <Surface className="profiletile profiletile--add" radius="calc(14 * var(--dp))" borderColor="var(--text)" onClick={() => setEditing("new")} ariaLabel="Add profile">
-                <span className="profiletile__plus" aria-hidden="true">
-                  <MdAdd />
-                </span>
-              </Surface>
-              <div className="profiletile__name">Add profile</div>
-            </li>
-          ) : ready && supported && !plus ? (
-            <li>
-              {/* Without Plus the tile is still here: it explains what more profiles give. Nothing is created. */}
-              <Surface className="profiletile profiletile--add" radius="calc(14 * var(--dp))" borderColor="var(--text)" onClick={() => usePlusInvite.getState().open("profiles")} ariaLabel="Add profile, with ArcTV Plus">
-                <span className="profiletile__plus" aria-hidden="true">
-                  <MdAdd />
-                </span>
-              </Surface>
-              <div className="profiletile__name">Add profile</div>
-            </li>
-          ) : null}
+        <ul className="profiles__grid" aria-label="Profiles" style={modern ? ({ "--cards": cards } as CSSProperties) : undefined}>
+          {modern ? (
+            <>
+              {profiles.map((profile) => (
+                <li key={profile.id} onPointerEnter={() => setLit(profile.avatar)} onFocus={() => setLit(profile.avatar)}>
+                  <Surface className="profilecard" radius="calc(28 * var(--dp))" borderColor="#fff" scale={1.05} style={avatarTone(profile.avatar)} onClick={() => onTile(profile)} disabled={busy} ariaLabel={labelOf(profile)} dataAttrs={{ autofocus: profile.id === activeId, current: profile.id === activeId }}>
+                    <ProfileAvatar avatar={profile.avatar} />
+                    {managing ? (
+                      <span className="profilecard__edit" aria-hidden="true">
+                        <MdEdit />
+                      </span>
+                    ) : null}
+                    <span className="profilecard__foot">
+                      <span className="profilecard__name">{profile.name}</span>
+                      {profile.kind === "kids" ? <span className="profilecard__tag"><MdChildCare aria-hidden="true" />Kids</span> : null}
+                      {profile.hasPin ? <span className="profilecard__tag"><MdLock aria-hidden="true" />PIN</span> : null}
+                    </span>
+                  </Surface>
+                </li>
+              ))}
+              {canAdd || invite ? (
+                <li>
+                  <Surface className="profilecard profilecard--add" radius="calc(28 * var(--dp))" borderColor="#fff" scale={1.05} onClick={() => (canAdd ? setEditing("new") : usePlusInvite.getState().open("profiles"))} ariaLabel={canAdd ? "Add profile" : "Add profile, with ArcTV Plus"}>
+                    <span className="profilecard__plus" aria-hidden="true">
+                      <MdAdd />
+                    </span>
+                    <span className="profilecard__foot">
+                      <span className="profilecard__name">Add profile</span>
+                    </span>
+                  </Surface>
+                </li>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {profiles.map((profile) => (
+                <li key={profile.id}>
+                  <Surface
+                    className="profiletile"
+                    radius="calc(14 * var(--dp))"
+                    borderColor="var(--text)"
+                    alwaysBorder={!managing && profile.id === activeId}
+                    onClick={() => onTile(profile)}
+                    disabled={busy}
+                    ariaLabel={labelOf(profile)}
+                    dataAttrs={{ autofocus: profile.id === activeId, current: profile.id === activeId }}
+                  >
+                    <ProfileAvatar avatar={profile.avatar} />
+                    {profile.hasPin ? (
+                      <span className="profiletile__badge" aria-hidden="true">
+                        <MdLock />
+                      </span>
+                    ) : null}
+                    {managing ? (
+                      <span className="profiletile__edit" aria-hidden="true">
+                        <MdEdit />
+                      </span>
+                    ) : null}
+                  </Surface>
+                  <div className="profiletile__name">{profile.name}</div>
+                  {profile.kind === "kids" ? <div className="profiletile__kind">Kids</div> : null}
+                </li>
+              ))}
+              {canAdd ? (
+                <li>
+                  <Surface className="profiletile profiletile--add" radius="calc(14 * var(--dp))" borderColor="var(--text)" onClick={() => setEditing("new")} ariaLabel="Add profile">
+                    <span className="profiletile__plus" aria-hidden="true">
+                      <MdAdd />
+                    </span>
+                  </Surface>
+                  <div className="profiletile__name">Add profile</div>
+                </li>
+              ) : invite ? (
+                <li>
+                  {/* Without Plus the tile is still here: it explains what more profiles give. Nothing is created. */}
+                  <Surface className="profiletile profiletile--add" radius="calc(14 * var(--dp))" borderColor="var(--text)" onClick={() => usePlusInvite.getState().open("profiles")} ariaLabel="Add profile, with ArcTV Plus">
+                    <span className="profiletile__plus" aria-hidden="true">
+                      <MdAdd />
+                    </span>
+                  </Surface>
+                  <div className="profiletile__name">Add profile</div>
+                </li>
+              ) : null}
+            </>
+          )}
         </ul>
 
         {supported && plus ? (
@@ -172,7 +230,7 @@ export function ProfilesScreen() {
         {ready && !supported ? <p className="t-body-sm c-text-2 profiles__hint">Profiles aren't available yet. Everything you watch stays in your account's one library for now.</p> : null}
         {!managing && ready && (chosen || !plus || !supported) ? (
           <p className="profiles__skip">
-            <Link to={from}>Back</Link>
+            <Link to={from}>{modern ? <MdArrowBack aria-hidden="true" /> : null}Back</Link>
           </p>
         ) : null}
       </div>
@@ -199,6 +257,7 @@ function PinDialog({ profile, onCancel, onSubmit }: { profile: Profile; onCancel
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const modern = useWideLayout();
   useEscape(onCancel);
 
   async function submit(value: string) {
@@ -217,6 +276,18 @@ function PinDialog({ profile, onCancel, onSubmit }: { profile: Profile; onCancel
     }
   }
 
+  const field = (
+    <PinInput
+      value={pin}
+      label={`PIN for ${profile.name}`}
+      autoFocus
+      onChange={(value) => {
+        setPin(value);
+        if (value.length === PIN_LENGTH) void submit(value);
+      }}
+    />
+  );
+
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <form
@@ -230,19 +301,18 @@ function PinDialog({ profile, onCancel, onSubmit }: { profile: Profile; onCancel
           void submit(pin);
         }}
       >
-        <ProfileAvatar avatar={profile.avatar} size="calc(72 * var(--dp))" />
+        <ProfileAvatar avatar={profile.avatar} size={modern ? "calc(132 * var(--dp))" : "calc(72 * var(--dp))"} />
         <h2 className="t-title-lg" style={{ margin: 0 }}>
           Enter PIN for {profile.name}
         </h2>
-        <PinInput
-          value={pin}
-          label={`PIN for ${profile.name}`}
-          autoFocus
-          onChange={(value) => {
-            setPin(value);
-            if (value.length === PIN_LENGTH) void submit(value);
-          }}
-        />
+        {modern ? (
+          <div className="pinboxes">
+            {field}
+            {Array.from({ length: PIN_LENGTH }, (_, i) => <span key={i} data-filled={i < pin.length} data-next={i === pin.length} aria-hidden="true" />)}
+          </div>
+        ) : (
+          field
+        )}
         <p className="profiles__error" role="alert" style={{ minHeight: "1.4em" }}>
           {error}
         </p>
@@ -270,6 +340,7 @@ function ProfileEditor({ profile, onClose }: { profile: Profile | null; onClose:
   const editing = profile !== null;
   const wasLocked = profile?.hasPin === true;
   const kindFixed = profile?.isDefault === true;
+  const modern = useWideLayout();
   useEscape(() => !busy && onClose());
 
   async function save(e: FormEvent) {
@@ -319,8 +390,17 @@ function ProfileEditor({ profile, onClose }: { profile: Profile | null; onClose:
           {title}
         </h2>
 
+        {modern ? (
+          <div className="profilecard profilecard--preview" style={avatarTone(avatar)}>
+            <ProfileAvatar avatar={avatar} label={`${avatarById(avatar).label} picture`} />
+            <span className="profilecard__foot" aria-hidden="true">
+              <span className="profilecard__name">{name.trim() || "Name"}</span>
+            </span>
+          </div>
+        ) : null}
+
         <div className="profileedit__row">
-          <ProfileAvatar avatar={avatar} size="calc(84 * var(--dp))" label={`${avatarById(avatar).label} picture`} />
+          {modern ? null : <ProfileAvatar avatar={avatar} size="calc(84 * var(--dp))" label={`${avatarById(avatar).label} picture`} />}
           <div className="profileedit__field">
             <label htmlFor="profile-name" className="t-label-md c-text-2">
               Name
@@ -361,7 +441,7 @@ function ProfileEditor({ profile, onClose }: { profile: Profile | null; onClose:
               <div className="t-label-sm c-text-3">Asked when this profile is opened, changed or removed.</div>
             </div>
             <button type="button" role="switch" aria-checked={lock} aria-label="Lock with a PIN" className="switchbtn" onClick={() => setLock((l) => !l)}>
-              <Switch checked={lock} />
+              <Switch checked={lock} white={modern} />
             </button>
           </div>
           {wasLocked ? (

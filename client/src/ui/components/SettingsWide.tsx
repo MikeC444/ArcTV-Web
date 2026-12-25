@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { PRIVACY_URL } from "../../domain/links";
 import { avatarById } from "../../domain/profiles";
 import { formatDuration } from "../../domain/stats";
+import { avatarTone } from "../../lib/avatarTone";
 import { routes } from "../../lib/routes";
 import { useAuth } from "../../state/auth";
 import { usePlus } from "../../state/plus";
@@ -38,10 +39,8 @@ const useWatcher = () => useProfiles((s) => (s.supported ? activeProfileOf(s) : 
 /** The page, lit by the colour behind the profile picture. */
 function Shell({ children }: { children: ReactNode }) {
   const profile = useWatcher();
-  const tone = profile ? avatarById(profile.avatar).tone : null;
-  const warm = tone !== null && parseInt(tone.slice(1, 3), 16) > 200; // yellows and oranges keep their hue: turned like the others they would go brick red
   return (
-    <div className="wallpage setpage" style={tone ? ({ "--tone": tone, ...(warm ? { "--turn": 6 } : {}) } as CSSProperties) : undefined}>
+    <div className="wallpage setpage" style={profile ? avatarTone(profile.avatar) : undefined}>
       <div className="setpage__light" aria-hidden="true" />
       {children}
     </div>
