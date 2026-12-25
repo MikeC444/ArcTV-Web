@@ -1106,10 +1106,17 @@
 
   .wallpage__genres { overflow-x: auto; padding: calc(16 * var(--dp)) var(--pad-x) calc(14 * var(--dp)); }
   .wall { --poster-gap: calc(16 * var(--dp)); --panel-t: 340ms; container-type: inline-size; display: flex; flex-direction: column; gap: var(--poster-gap); padding: calc(6 * var(--dp)) var(--pad-x) 0; overflow-x: clip; }
-  .wall__row { --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols)); display: flex; gap: var(--poster-gap); transform: translateX(calc(-1 * var(--shift, 0) * (var(--panel-w) + var(--poster-gap)))); transition: transform var(--panel-t) var(--ease); }
-  .wall .card.panel { --panel-open-w: calc(3 * var(--panel-w) + 2 * var(--poster-gap)); flex: none; }
+  .wall__row { --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols)); display: flex; gap: var(--poster-gap); }
+  /* the others give the open one a third of their width each, cropped evenly at both sides: the row is exactly as wide as before (six across: a 16:9 picture) */
+  .wall .card.panel { --panel-open-w: calc((var(--poster-cols) + 2) / 3 * var(--panel-w)); flex: none; }
+  .wall__row[data-squeeze] .card.panel:not([data-open]) { width: calc(var(--panel-w) * 2 / 3); }
   .wall .panel .panel__backdrop { object-position: center 25%; }
   .wall .panel :is(.panel__logo, .panel__name) { bottom: calc(50 * var(--dp)); }
   .wall .panel__wide .panel__facts { position: absolute; left: calc(20 * var(--dp)); right: 34%; bottom: calc(18 * var(--dp)); text-align: left; }
 }
-@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .stabs__pill[data-slide="true"], .stabs__tab span, .wall__row, .wall .card.panel { transition: none; } .wallpage .home__light { animation: none; } }
+/* four across: the open panel is narrower, so the rating goes a line above the facts */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .wall .panel .panel__note { right: calc(16 * var(--dp)); bottom: calc(58 * var(--dp)); }
+  .wall .panel__wide .panel__facts { right: calc(62 * var(--dp)); }
+}
+@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .stabs__pill[data-slide="true"], .stabs__tab span, .wall .card.panel { transition: none; } .wallpage .home__light { animation: none; } }

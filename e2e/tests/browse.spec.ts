@@ -383,7 +383,7 @@ test.describe("browsing", () => {
     await expect(cards(page).nth(1)).toBeFocused();
     await page.keyboard.press("ArrowDown"); // next grid row
     const columns = await page.locator(".wall__row").first().locator(".card").count();
-    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down, though the panel it left was three posters wide
+    await expect(cards(page).nth(1 + columns)).toBeFocused(); // same column, one row down, though the panel it left was much wider
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/detail\//);
   });
@@ -498,30 +498,37 @@ test.describe("browsing", () => {
     expect(await genres.getByRole("button").count()).toBe(23);
   });
 
-  test("Movies: pointing at a poster opens it three wide in place, the last one to the left, and every other title comes back where it was", async ({ page }) => {
+  test("Movies: pointing at a poster opens it in place, and the rest of its row squeezes up so that all six stay on the page", async ({ page }) => {
     const account = await newAccount("wall");
     await openSignedIn(page, account, "/movies");
     const row = page.locator(".wall__row").first();
     const cards = row.locator(".card__surface");
     await expect(cards).toHaveCount(6);
     await page.mouse.move(5, 5);
-    const places = () => cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-    const rest = await places();
+    const boxes = () => cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ left: Math.round(b.left), right: Math.round(b.right) })));
+    const rest = await boxes();
+    const poster = (await cards.first().boundingBox())!.width; // not rounded, as it is multiplied below
     const next = page.locator(".wall__row").nth(1).locator(".card__surface").first();
     const below = (await next.boundingBox())!;
-    for (const index of [1, 5]) {
-      await cards.nth(index).hover();
+    // straight from one to the next, as well as from a row at rest
+    for (const index of [0, 1, 5, 2]) {
+      const from = (await boxes())[index]!; // where it is now: narrower, and further along, while another is open
+      await page.mouse.move((from.left + from.right) / 2 - 8, below.y - 200);
+      await page.mouse.move((from.left + from.right) / 2, below.y - 200, { steps: 3 });
       await expect(row.locator(".card").nth(index)).toHaveAttribute("data-open", "true");
-      const unit = rest[1]! - rest[0]!;
-      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.width - (rest[2]! - rest[0]! + (await cards.nth(index === 1 ? 0 : 4).boundingBox())!.width))).toBeLessThan(2);
-      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.x - (rest[0]! + unit * Math.min(index, 3)))).toBeLessThan(2);
+      await expect.poll(async () => Math.abs((await cards.nth(index).boundingBox())!.width - (poster * 8) / 3)).toBeLessThan(2);
+      await expect.poll(async () => Math.abs((await cards.nth(index === 0 ? 1 : 0).boundingBox())!.width - (poster * 2) / 3)).toBeLessThan(2);
+      const now = await boxes();
+      expect(Math.abs(now[0]!.left - rest[0]!.left)).toBeLessThan(2); // the row still fills the page, edge to edge
+      expect(Math.abs(now[5]!.right - rest[5]!.right)).toBeLessThan(2);
+      expect(now[index]!.left - 2).toBeLessThanOrEqual(from.left); // and it opened under the mouse
+      expect(now[index]!.right + 2).toBeGreaterThanOrEqual(from.right);
       await expect(row.locator(".card").nth(index).locator(".panel__facts")).toContainText(/^Movie/);
       expect((await next.boundingBox())!.y).toBe(below.y); // nothing below moves
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-      await page.mouse.move(5, 5);
-      await expect(row.locator(".card[data-open]")).toHaveCount(0);
-      await expect.poll(places).toEqual(rest);
     }
+    await page.mouse.move(5, 5);
+    await expect(row.locator(".card[data-open]")).toHaveCount(0);
+    await expect.poll(boxes).toEqual(rest);
   });
 
   test("the Trailer button is on the Detail page from the first paint — dimmed while it looks the trailer up, live once found", async ({ page, context }) => {
