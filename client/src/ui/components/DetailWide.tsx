@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MdAdd, MdCheck, MdCheckCircle, MdDownload, MdOutlineCheckCircle, MdOutlineThumbDown, MdOutlineThumbUp, MdPerson, MdPlayArrow, MdTheaters, MdThumbDown, MdThumbUp } from "react-icons/md";
 import { episodeKey, type EpisodeStatus } from "../../domain/episodeProgress";
 import type { Content, Episode, Season } from "../../domain/types";
@@ -46,16 +46,25 @@ interface DetailWideProps {
 
 /**
  * A title's page on anything wider than a phone, in the arrangement of the Search page: what it is and a menu of what can be done with it stay at the left;
- * at the right a show has its episodes as a list, a film its picture, and both the cast and more titles like it. Phones keep the page in Detail.tsx.
+ * the cast is under that menu; at the right a show has its episodes as a list, a film its picture, and both more titles like it. Phones keep the page in Detail.tsx.
  */
 export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, trailer, onDownload, inList, onToggleList, watched, onToggleWatched, feedback, onFeedback, nextEpisode, episodes, children }: DetailWideProps) {
   const [active, setActive] = useState<string | null>(null);
+  const side = useRef<HTMLDivElement>(null);
+  // the column stays in view while the page scrolls; one taller than the window first scrolls to its end (its height goes into where it sticks, see .dwide__side)
+  useEffect(() => {
+    const el = side.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => el.style.setProperty("--side-height", `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const isShow = content.type === "TV_SHOW";
   const seasons = content.seasons.filter((s) => s.seasonNumber > 0).length;
   const own = content.backdropUrl !== content.posterUrl ? content.backdropUrl : null;
   const pictures = [sharpBackdrop(own), own, metahub("background", content.id), content.posterUrl];
   const facts = [isShow ? "Show" : "Movie", releaseLabel, isShow ? (seasons ? pluralize(seasons, "Season") : null) : content.runtimeMinutes ? formatRuntime(content.runtimeMinutes).replace(/^0h /, "") : null].filter(Boolean);
-  // names alone fit beside the menu; with photos or parts they get a row of their own
+  // names alone are one line of text; with photos or parts they are a row to scroll
   const castRow = content.cast.some((member) => member.photoUrl || member.role);
   const plus = feedback === "offer" ? ", with ArcTV Plus" : "";
   return (
@@ -63,7 +72,7 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
       <div className="dwide__behind" aria-hidden="true">
         <Picture className="dwide__blur" sources={[own, metahub("background", content.id), content.posterUrl]} />
       </div>
-      <div className="dwide__side hide-scroll">
+      <div ref={side} className="dwide__side">
         <BackButton fallback={routes.home} />
         <h1 className="dwide__title">
           <span className="sr-only">{content.title}</span>
@@ -95,7 +104,7 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
             </div>
           ) : null}
         </div>
-        {content.cast.length && !castRow ? (
+        {castRow ? <Cast cast={content.cast} /> : content.cast.length ? (
           <p className="dwide__cast">
             <b>Cast</b> {content.cast.map((member) => member.name).join(", ")}
           </p>
@@ -109,7 +118,6 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
             <Picture className="card__img" sources={pictures} />
           </div>
         )}
-        {castRow ? <Cast cast={content.cast} /> : null}
         {similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
       </div>
       {children}
@@ -213,12 +221,12 @@ function Episodes({ seasons, next, statuses, downloaded, onSetWatched, onDownloa
 function Cast({ cast }: { cast: Content["cast"] }) {
   return (
     <section className="dcast" aria-label="Cast">
-      <h2 className="stiles__title">Cast</h2>
+      <h2 className="dcast__title">Cast</h2>
       <ScrollRow label="Cast" className="row__scroller hide-scroll cast__list" contentKey={cast.length} centerOn=".cast__avatar" role="group" ariaLabel="Cast members" tabIndex={0}>
         {cast.map((member) => (
           <div className="cast__member" key={member.name}>
             <span className="cast__avatar" aria-hidden="true">{member.photoUrl ? <img src={member.photoUrl} alt="" referrerPolicy="no-referrer" /> : <MdPerson />}</span>
-            <span className="ellipsis t-label-lg">{member.name}</span>
+            <span className="clamp-2 t-label-lg">{member.name}</span>
             {member.role ? <span className="ellipsis t-label-sm c-text-2">{member.role}</span> : null}
           </div>
         ))}
