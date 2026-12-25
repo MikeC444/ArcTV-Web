@@ -990,7 +990,7 @@
   .dwide__behind { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #08080a; }
   .dwide__behind::after { content: ""; position: absolute; inset: 0; background: rgba(7, 7, 9, 0.86); }
   .dwide__blur { width: 100%; height: 100%; object-fit: cover; filter: blur(4px); transform: scale(1.03); }
-  .dwide__side { position: sticky; top: var(--side-top); max-height: calc(100vh - var(--side-top)); overflow-y: auto; margin: -6px; padding: 6px 6px calc(20 * var(--dp)); }
+  .dwide__side { position: sticky; top: min(var(--side-top), calc(100vh - var(--side-height, 0px))); min-width: 0; padding-bottom: calc(20 * var(--dp)); }
   .dwide__title { margin: calc(20 * var(--dp)) 0 0; }
   .dwide__logo { display: block; max-width: 88%; max-height: calc(130 * var(--dp)); object-fit: contain; object-position: left center; }
   .dwide__name { font-size: calc(38 * var(--dp)); line-height: 1.12; font-weight: 800; }
@@ -1000,7 +1000,8 @@
   .dwide__genres { margin: calc(4 * var(--dp)) 0 0; color: var(--text-2); font-size: calc(15 * var(--dp)); line-height: calc(22 * var(--dp)); font-weight: 500; }
   .dwide__desc { margin: calc(12 * var(--dp)) 0 0; color: #fff; font-size: calc(17 * var(--dp)); line-height: calc(25 * var(--dp)); font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
   .dwide__menu { display: flex; flex-direction: column; gap: 2px; margin-top: calc(20 * var(--dp)); }
-  .dwide__pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px; }
+  .dwide__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(6 * var(--dp)); }
+  .dwide__pair .dmenu.tvs { padding-right: 4px; }
   .dwide__pair .dmenu.tvs[aria-pressed="true"] { --tvs-bg: rgba(255, 255, 255, 0.14); color: #fff; }
   .dmenu.tvs { width: 100%; height: clamp(40px, 5.2vh, calc(54 * var(--dp))); padding: 0 calc(20 * var(--dp)); text-align: left; color: rgba(255, 255, 255, 0.86); --tvs-bg: transparent; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; --tvs-border: #fff; }
   .dmenu.tvs::before { content: none; }
@@ -1020,7 +1021,13 @@
   .dwide__picture { position: relative; height: min(56vh, 40vw); overflow: hidden; border-radius: calc(24 * var(--dp)); background: var(--surface-high); }
   .dwide__picture .card__img { object-position: 50% 12%; }
   .dwide__main > section:not(:first-child) { margin-top: calc(20 * var(--dp)); }
-  .dcast .cast__list.cast__list { padding-left: 0 !important; margin-left: 0; }
+  .dcast { margin-top: calc(18 * var(--dp)); }
+  .dcast__title { margin: 0 0 calc(10 * var(--dp)); padding-left: calc(20 * var(--dp)); color: #fff; font-size: calc(18 * var(--dp)); font-weight: 700; }
+  .dcast { --across: 3.55; } /* part of the next person shows that there are more */
+  .dcast .cast__list.cast__list { gap: calc(8 * var(--dp)) !important; margin: 0; padding: 0 !important; scroll-padding: 0; }
+  .dcast .cast__member { width: calc(100% / var(--across) - 8 * var(--dp)); min-width: 0; }
+  .dcast .row__nav[data-side="left"] { left: -8px; }
+  .dcast .row__nav[data-side="right"] { right: -8px; }
 
   .deps__seasons { display: flex; flex-wrap: wrap; gap: calc(10 * var(--dp)); }
   .deps__season, .deps__head .seasons__mark { scroll-margin-top: calc(var(--nav-h) + 16px); }
@@ -1052,9 +1059,11 @@
   .dwide :is(.dep__play, .dep__act, .deps__season, .seasons__mark):focus-visible:not(#a) { outline: calc(3 * var(--dp)) solid #fff; outline-offset: -2px; }
   .deps__season[aria-pressed="true"]:focus-visible:not(#a) { outline-offset: 2px; }
 }
+@media (min-width: 721px) and (max-width: 1279px) { .dwide__pair { grid-template-columns: minmax(0, 1fr); gap: 2px; } } /* side by side "Not for me" would be cut short */
 @media (min-width: 721px) and (max-height: 820px) { .dwide__desc { -webkit-line-clamp: 4; } .dwide__logo { max-height: calc(100 * var(--dp)); } }
 @media (min-width: 721px) and (max-width: 1000px) {
   .dwide { gap: calc(24 * var(--dp)); }
+  .dcast { --across: 2.55; }
   .dep__play { gap: calc(14 * var(--dp)); padding: calc(10 * var(--dp)); }
   .dep__act { width: 36px; }
 }

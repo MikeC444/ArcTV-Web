@@ -64,6 +64,27 @@ test.describe("browsing", () => {
     await shot(page, "detail-series");
   });
 
+  test("a title's page: the cast with photos is under the menu, and all of it can be reached on a short window", async ({ page }) => {
+    const account = await newAccount("detailcast");
+    await page.route(/\/meta\/movie\/fxm1\.json/, async (route) => {
+      const answer = await route.fetch();
+      const json = await answer.json();
+      json.meta.cast = ["Ada One", "Ben Two", "Cy Three", "Di Four", "Ed Five", "Flo Six"];
+      json.meta.app_extras = { cast: json.meta.cast.map((name: string) => ({ name, character: `Part of ${name}`, photo: "/avatars/owl.webp" })) };
+      await route.fulfill({ response: answer, json });
+    });
+    await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
+    const cast = page.locator(".dwide__side .dcast");
+    await expect(cast.locator(".cast__member")).toHaveCount(6);
+    const last = (await page.locator(".dwide__menu").boundingBox())!;
+    expect((await cast.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
+    await page.setViewportSize({ width: 1366, height: 620 });
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" as ScrollBehavior }));
+    await expect.poll(async () => { const box = (await cast.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(620);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
+  });
+
   test("a title's page: the menu stays at the left while the episodes scroll at the right, and the arrow keys go between them", async ({ page }) => {
     const account = await newAccount("detailwide");
     await account.tv.seedContinueWatching({ contentId: "fxs1", type: "TV_SHOW", title: "Fixture Show", season: 1, episode: 2, positionMs: 600_000, durationMs: 2_400_000 });

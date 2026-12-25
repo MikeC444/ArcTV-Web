@@ -53,6 +53,10 @@ test.describe("ArcTV Plus: prices and nudges for someone without Plus", () => {
     const account = await newAccount("likegate");
     await freeWithPaywall(page);
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
+    const like = (await page.getByRole("button", { name: "Like, with ArcTV Plus" }).boundingBox())!;
+    const notForMe = (await page.getByRole("button", { name: "Not for me, with ArcTV Plus" }).boundingBox())!;
+    expect(Math.abs(like.width - notForMe.width)).toBeLessThan(1); // the two are the same size
+    expect(Math.abs(like.height - notForMe.height)).toBeLessThan(1);
     await page.getByRole("button", { name: "Like, with ArcTV Plus" }).click();
     await expect(page.getByRole("heading", { name: "Tell ArcTV what you like." })).toBeVisible();
     await page.getByRole("button", { name: "Close" }).first().click();
