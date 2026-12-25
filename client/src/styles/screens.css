@@ -699,6 +699,21 @@
 .sources--smart { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 60vh; }
 
 /* A Plus-only settings category the person can see but not open: dimmed, with the glowing Plus tag */
+/* Settings → Layout: two cards, each with a small drawing of Home */
+.layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: calc(18 * var(--dp)); max-width: calc(900 * var(--dp)); }
+.layouts__card.tvs { --tvs-bg: var(--surface); --tvs-radius: calc(16 * var(--dp)); display: flex; flex-direction: column; gap: calc(8 * var(--dp)); padding: calc(12 * var(--dp)) calc(12 * var(--dp)) calc(16 * var(--dp)); text-align: left; }
+.layouts__card.tvs[data-on="true"] { --tvs-bg: var(--surface-high); box-shadow: inset 0 0 0 2px #fff; }
+.layouts__picture { display: block; width: 100%; height: auto; border-radius: calc(10 * var(--dp)); background: #08080a; }
+.layouts__glow { fill: #1b2a3d; }
+.layouts__photo { fill: #3d6187; }
+.layouts__tile { fill: #565a66; }
+.layouts__mid { fill: #9aa0ad; }
+.layouts__light { fill: #fff; }
+.layouts__bar { fill: rgba(8, 8, 10, 0.6); }
+.layouts__name { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: calc(4 * var(--dp)); }
+.layouts__tick { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--text-3); color: #08080a; }
+[data-on="true"] > .layouts__name .layouts__tick { background: #fff; box-shadow: none; }
+.layouts__tick svg { width: 18px; height: 18px; }
 .settings__cat[data-locked="true"] { cursor: not-allowed; }
 .settings__cat[data-locked="true"] .settings__caticon, .settings__cat[data-locked="true"] .t-title-md { opacity: 0.55; }
 .settings__cat[data-locked="true"] .settings__plustag { margin-left: auto; }
@@ -804,17 +819,17 @@
 .admin__stat[data-warn="true"] .admin__statvalue { color: #ffb74d; }
 
 /* ── Home on anything wider than a phone: one large rounded card under the bar, with the streaming-service tiles peeking in below it ──
-   At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons. */
+   At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons.
+   All of it hangs on .home--modern and .hero--card, which Home only sets for the modern layout (Settings → Layout); without them this is the original full-width hero. */
 .hero__mark, .hero__chips, .hero__moreinfo.mbtn { display: none; }
 .hero__more { width: 100%; }
 .hero__meta span + span::before, .hero__metakind + span::before { content: "•"; margin: 0 0.65em; }
-@media (max-width: 720px) {
-  .hero__metakind { display: none; }
-  .hero__meta .hero__metakind + span::before { content: none; }
-}
+.hero:not(.hero--card) .hero__metakind { display: none; }
+.hero:not(.hero--card) .hero__meta span + span::before { content: " • "; margin: 0; }
+.hero:not(.hero--card) .hero__meta .hero__metakind + span::before { content: none; }
 @media (min-width: 721px) {
-  .home { --peek: calc(118 * var(--dp)); --card-h: clamp(440px, calc(100vh - var(--nav-h) - var(--peek)), 62vw); padding-top: var(--nav-h); }
-  .home .home__rows { margin-top: 0; padding-top: 0; }
+  .home--modern { --peek: calc(118 * var(--dp)); --card-h: clamp(440px, calc(100vh - var(--nav-h) - var(--peek)), 62vw); padding-top: var(--nav-h); }
+  .home--modern .home__rows { margin-top: 0; padding-top: 0; }
 
   /* the light the card throws around it (HomeGlow.tsx): a tiny picture without detail, stretched from the top of the page to well below the card, where it fades out */
   .home__glow { --spill: calc(240 * var(--dp)); position: absolute; top: 0; left: 0; right: 0; height: calc(var(--nav-h) + var(--card-h) + var(--spill)); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); }
@@ -848,40 +863,40 @@
   .hero--card .hero__dots { top: calc(22 * var(--dp)); right: calc(22 * var(--dp)); bottom: auto; }
 
   /* the streaming-service tiles as a strip of boxes, about six and a half across: low enough that the whole logo shows above the fold, and no captions (the logo says it) */
-  .home .row--streaming { padding-top: calc(28 * var(--dp)); }
+  .home--modern .row--streaming { padding-top: calc(28 * var(--dp)); }
   /* exactly six across: the row ends just past the sixth (12dp, room for its shadow; the gap is 14dp), so nothing of the seventh shows until it is scrolled */
-  .home .row--streaming .row__scroller { --edge: calc(12 * var(--dp)); gap: calc(14 * var(--dp)); margin-inline: calc(var(--pad-x) - var(--edge)); padding-inline: var(--edge); scroll-padding-inline: var(--edge); scroll-snap-type: x mandatory; }
-  .home .row--streaming .card { scroll-snap-align: start; } /* it always comes to rest on whole tiles */
-  .home .row--streaming .card[data-cw="true"] { width: calc((100% - 5 * 14 * var(--dp)) / 6); }
-  .home .row--streaming .card__surface { aspect-ratio: auto; height: calc(128 * var(--dp)); }
-  .home .row--streaming .svc__logo { padding: 0 20%; }
-  .home .row--streaming .svc__logo img { max-height: calc(56 * var(--dp)); }
-  .home .row--streaming .card__title { display: none; }
+  .home--modern .row--streaming .row__scroller { --edge: calc(12 * var(--dp)); gap: calc(14 * var(--dp)); margin-inline: calc(var(--pad-x) - var(--edge)); padding-inline: var(--edge); scroll-padding-inline: var(--edge); scroll-snap-type: x mandatory; }
+  .home--modern .row--streaming .card { scroll-snap-align: start; } /* it always comes to rest on whole tiles */
+  .home--modern .row--streaming .card[data-cw="true"] { width: calc((100% - 5 * 14 * var(--dp)) / 6); }
+  .home--modern .row--streaming .card__surface { aspect-ratio: auto; height: calc(128 * var(--dp)); }
+  .home--modern .row--streaming .svc__logo { padding: 0 20%; }
+  .home--modern .row--streaming .svc__logo img { max-height: calc(56 * var(--dp)); }
+  .home--modern .row--streaming .card__title { display: none; }
 
   /* The rows under them (HomePanel.tsx): tall posters about five and a half across, with no captions. One that is hovered or focused opens in place to a 16:9 picture of the
      same height, the ones after it move along, and the row makes room below for its facts and description. Widths are in cqw, the strip's own width, so that the poster's height
      can be worked out from its width and stays put while the panel widens. */
-  .home { --poster-cols: 5.6; --poster-gap: calc(14 * var(--dp)); --panel-info: calc(118 * var(--dp)); --panel-t: 340ms; }
-  .home .row--pending { min-height: calc((100vw - 2 * var(--pad-x) - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols) * 1.5 + 74 * var(--dp)); }
-  .home .row[data-panels] .row__title { font-size: calc(22 * var(--dp)); line-height: calc(28 * var(--dp)); padding-bottom: calc(10 * var(--dp)); }
-  .home .row[data-panels] .row__scroller { container-type: inline-size; transition: padding-bottom var(--panel-t) var(--ease); }
-  .home .row[data-open] .row__scroller { padding-bottom: calc(var(--edge-safe) + var(--panel-info)); }
-  .home .card.panel {
+  .home--modern { --poster-cols: 5.6; --poster-gap: calc(14 * var(--dp)); --panel-info: calc(118 * var(--dp)); --panel-t: 340ms; }
+  .home--modern .row--pending { min-height: calc((100vw - 2 * var(--pad-x) - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols) * 1.5 + 74 * var(--dp)); }
+  .home--modern .row[data-panels] .row__title { font-size: calc(22 * var(--dp)); line-height: calc(28 * var(--dp)); padding-bottom: calc(10 * var(--dp)); }
+  .home--modern .row[data-panels] .row__scroller { container-type: inline-size; transition: padding-bottom var(--panel-t) var(--ease); }
+  .home--modern .row[data-open] .row__scroller { padding-bottom: calc(var(--edge-safe) + var(--panel-info)); }
+  .home--modern .card.panel {
     --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols));
     --panel-h: calc(1.5 * var(--panel-w));
     --panel-open-w: min(100cqw, calc(var(--panel-h) * 16 / 9));
     container-type: normal; width: var(--panel-w); transition: width var(--panel-t) var(--ease);
   }
-  .home .card.panel[data-open] { width: var(--panel-open-w); }
-  .home .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
-  .home .panel .card__surface.tvs::before { content: none; }
-  .home .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
-  .home .panel[data-open] .card__surface.tvs::after { opacity: 1; }
-  .home .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
+  .home--modern .card.panel[data-open] { width: var(--panel-open-w); }
+  .home--modern .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
+  .home--modern .panel .card__surface.tvs::before { content: none; }
+  .home--modern .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
+  .home--modern .panel[data-open] .card__surface.tvs::after { opacity: 1; }
+  .home--modern .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
   /* both pictures keep their own size, centred, so nothing is stretched or zoomed while the frame opens around them */
-  .home .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
-  .home .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
-  .home .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
+  .home--modern .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
+  .home--modern .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
+  .home--modern .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
   .panel__backdrop { position: absolute; top: 0; left: 50%; width: var(--panel-open-w); height: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
   /* The trailer fades in over the picture once it plays. Zoomed by a third: most trailers are wider than 16:9 and carry black bars, which this pushes out of the frame. */
   .panel__trailer { position: absolute; inset: 0; opacity: 0; transition: opacity 600ms var(--ease); pointer-events: none; }
@@ -902,17 +917,17 @@
   .panel__episode { padding: calc(3 * var(--dp)) calc(8 * var(--dp)); border-radius: calc(5 * var(--dp)); background: rgba(8, 8, 10, 0.86); color: #fff; font-weight: 700; font-size: calc(13 * var(--dp)); line-height: 1.3; }
   .panel__note svg { width: 1.3em; height: 1.3em; margin: -0.3em -0.1em -0.3em -0.3em; vertical-align: baseline; position: relative; top: 0.05em; }
   /* clear of the outline while open, with the logo and the note above it */
-  .home .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
+  .home--modern .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
   .panel[data-cw] :is(.panel__logo, .panel__name, .panel__note) { bottom: calc(30 * var(--dp)); }
-  .home .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
-  .home .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .home--modern .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
+  .home--modern .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .panel__info { position: absolute; top: calc(var(--panel-h) + 12 * var(--dp)); left: 0; width: var(--panel-open-w); height: calc(var(--panel-info) - 12 * var(--dp)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 140ms var(--ease), visibility 0s 140ms; }
   .panel[data-open] .panel__info { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 260ms var(--ease) 120ms, visibility 0s; }
   .panel__facts { margin: 0; color: #fff; font-weight: 700; font-size: calc(16 * var(--dp)); line-height: calc(22 * var(--dp)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .panel__facts span + span::before { content: "•"; margin: 0 0.6em; }
   .panel__desc { margin: calc(4 * var(--dp)) 0 0; color: var(--text); font-weight: 500; font-size: calc(17 * var(--dp)); line-height: calc(25 * var(--dp)); }
 }
-@media (min-width: 721px) and (max-width: 1100px) { .home { --poster-cols: 4.2; } }
+@media (min-width: 721px) and (max-width: 1100px) { .home--modern { --poster-cols: 4.2; } }
 /* no pointer to hover with: the card is always open */
 @media (min-width: 721px) and (hover: none) {
   .hero--card .hero__more { grid-template-rows: 1fr; opacity: 1; }

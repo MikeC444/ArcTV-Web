@@ -31,9 +31,10 @@ type Leaving = { index: number; dir: "next" | "prev" };
 /**
  * ui/home/HeroSection.kt — the rotating featured title. On anything wider than a phone it is one large rounded card that at rest shows only the
  * title and a line of facts; hovering it (or moving keyboard focus into it) opens the description and the buttons. Touch screens, which cannot
- * hover, always show them. Phones keep the full-width poster hero. The dots jump to a title.
+ * hover, always show them. Phones, and the original layout, keep the full-width hero. The dots jump to a title.
  */
 function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string | null) => void }) {
+  const modern = useWideLayout();
   const navigate = useNavigate();
   const saved = useSavedIds();
   const toggle = useAccountAction(useMyList((s) => s.toggle));
@@ -166,7 +167,7 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
   const leavingItem = leaving ? items[leaving.index] : undefined;
   return (
     <section
-      className="hero hero--card"
+      className={modern ? "hero hero--card" : "hero"}
       data-expanded={engaged}
       aria-label="Featured"
       onMouseEnter={() => setEngaged(true)}
@@ -206,7 +207,7 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
   );
 }
 
-/** A phone's light behind the hero: one soft colour, taken from the picture on show. A picture without a readable colour leaves the page neutral. */
+/** The light behind the full-width hero: one soft colour, taken from the picture on show. A picture without a readable colour leaves the page neutral. */
 function HomeWash({ url }: { url: string | null }) {
   const [wash, setWash] = useState<string | null>(null);
   useEffect(() => {
@@ -244,7 +245,7 @@ export function Home() {
   if (state.kind === "error") return <FullScreenError message={state.message} onRetry={reload} />;
   if (state.kind === "empty") return <div style={{ paddingTop: "var(--nav-h)" }}><HomeEmptyState /></div>;
   return (
-    <div className="home">
+    <div className={wide ? "home home--modern" : "home"}>
       {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onPicture={setPicture} />}
       {wide ? <HomeGlow url={picture} upcoming={pictures} /> : <HomeWash url={picture} />}
       <div className="home__rows">

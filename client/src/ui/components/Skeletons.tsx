@@ -1,3 +1,4 @@
+import { useWideLayout } from "../../lib/useWideLayout";
 import { BackButton } from "./BackButton";
 
 /** LoadingSkeleton.kt */
@@ -25,9 +26,10 @@ function SkeletonRow({ cards = 10 }: { cards?: number }) {
 }
 
 export function HomeSkeleton() {
+  const modern = useWideLayout();
   return (
-    <div className="home" aria-busy="true" aria-label="Loading">
-      <div className="hero hero--card">
+    <div className={modern ? "home home--modern" : "home"} aria-busy="true" aria-label="Loading">
+      <div className={modern ? "hero hero--card" : "hero"}>
         <Shimmer height="100%" radius="0" style={{ position: "absolute", inset: 0 }} />
       </div>
       <div style={{ height: dp(32) }} />
@@ -39,11 +41,14 @@ export function HomeSkeleton() {
 }
 
 /** The hero's place on Home while it has no title yet (the addons are still answering): a grey block the hero's height, so the rows below do not jump down when it arrives. */
-export const HeroSkeleton = () => (
-  <div className="hero hero--card" aria-busy="true" aria-label="Loading">
-    <Shimmer height="100%" radius="0" style={{ position: "absolute", inset: 0 }} />
-  </div>
-);
+export function HeroSkeleton() {
+  const modern = useWideLayout();
+  return (
+    <div className={modern ? "hero hero--card" : "hero"} aria-busy="true" aria-label="Loading">
+      <Shimmer height="100%" radius="0" style={{ position: "absolute", inset: 0 }} />
+    </div>
+  );
+}
 
 export function RowsSkeleton({ rows = 4 }: { rows?: number }) {
   return (

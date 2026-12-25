@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MdBarChart, MdBolt, MdDownload, MdGroups, MdLanguage, MdLock, MdAccountCircle, MdAdd, MdBlock, MdCancel, MdFavorite, MdWorkspacePremium, MdArrowBack, MdArrowDownward, MdArrowUpward, MdCheck, MdCloudUpload, MdDelete, MdExtension, MdGridView, MdInfo, MdLogout, MdMusicNote, MdSubtitles, MdSwitchAccount, MdTune, MdVolumeUp, MdSpatialAudio, MdStars } from "react-icons/md";
+import { MdBarChart, MdBolt, MdDownload, MdGroups, MdLanguage, MdLock, MdAccountCircle, MdAdd, MdBlock, MdCancel, MdFavorite, MdWorkspacePremium, MdArrowBack, MdArrowDownward, MdArrowUpward, MdCheck, MdCloudUpload, MdDashboardCustomize, MdDelete, MdExtension, MdGridView, MdInfo, MdLogout, MdMusicNote, MdSubtitles, MdSwitchAccount, MdTune, MdVolumeUp, MdSpatialAudio, MdStars } from "react-icons/md";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { formatMoney, LIFETIME_BOARD_NOTE, LIFETIME_BOARD_TAG, PLUS_FREE_NOTE, PLUS_PERKS, PLUS_PLANS, PLUS_PROCEEDS_NOTE, savingPercent, SUPPORTERS_URL, yearlyPerDay, yearlyPerMonth, type PlanPrices, type PlusPlan } from "../../domain/plus";
 import { applyRowOrder, reorderWithin } from "../../domain/homeRows";
@@ -8,7 +8,7 @@ import type { HomeSection } from "../../domain/types";
 import { pluralize } from "../../lib/format";
 import { playPreview } from "../../lib/sounds";
 import { routes } from "../../lib/routes";
-import { useWideLayout } from "../../lib/useWideLayout";
+import { useWideLayout, useWideScreen } from "../../lib/useWideLayout";
 import { useAddons, CINEMETA_MANIFEST_URL } from "../../state/addons";
 import { useAuth } from "../../state/auth";
 import { useAddonsReady, useStreamingServices } from "../../state/hooks";
@@ -22,6 +22,7 @@ import { RecommendationsPane } from "../components/RecommendationsPane";
 import { WatchStats } from "../components/WatchStats";
 import { useSmartPicking } from "../../state/smartPicking";
 import { useTrailerAutoplay } from "../../state/trailerAutoplay";
+import { useLayoutChoice, type LayoutChoice } from "../../state/layoutChoice";
 import { useHasPlus } from "../../state/plusAccess";
 import { usePlusInvite } from "../../state/plusInvite";
 import { useCanOfferPlus } from "../../state/plusNudge";
@@ -33,8 +34,8 @@ import { Spinner } from "../components/States";
 import { Surface } from "../components/Surface";
 import { PRIVACY_URL } from "../../domain/links";
 
-type Tab = "account" | "addons" | "home-rows" | "blocked-genres" | "plus" | "plus-settings" | "recommendations" | "stats" | "sounds" | "subtitles" | "audio";
-type Category = { id: Tab; icon: ReactNode; title: string; subtitle: string; /** Greyed out and not clickable without ArcTV Plus. */ plusOnly?: boolean; /** Still openable without Plus: the page shows a taste of it and what Plus adds. */ preview?: boolean };
+type Tab = "account" | "layout" | "addons" | "home-rows" | "blocked-genres" | "plus" | "plus-settings" | "recommendations" | "stats" | "sounds" | "subtitles" | "audio";
+type Category = { id: Tab; icon: ReactNode; title: string; subtitle: string; /** Greyed out and not clickable without ArcTV Plus. */ plusOnly?: boolean; /** Still openable without Plus: the page shows a taste of it and what Plus adds. */ preview?: boolean; /** Not on phones. */ wideOnly?: boolean };
 const GROUPS: Array<{ label: string; items: Category[] }> = [
   {
     label: "You",
@@ -45,6 +46,10 @@ const GROUPS: Array<{ label: string; items: Category[] }> = [
       { id: "recommendations", icon: <MdStars />, title: "Recommendations", subtitle: "What shapes your Picked for you row", plusOnly: true },
       { id: "stats", icon: <MdBarChart />, title: "Your stats", subtitle: "How much you watch, at a glance", plusOnly: true, preview: true },
     ],
+  },
+  {
+    label: "Appearance",
+    items: [{ id: "layout", icon: <MdDashboardCustomize />, title: "Layout", subtitle: "Choose how ArcTV looks", wideOnly: true }],
   },
   {
     label: "Content",
@@ -72,6 +77,9 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const selected: Tab = isTab(tab) ? tab : "account";
   const hasPlus = useHasPlus();
+  const wideScreen = useWideScreen();
+  const modern = useWideLayout();
+  const groups = wideScreen ? GROUPS : GROUPS.filter((g) => !g.items.every((c) => c.wideOnly));
   const category = CATEGORIES.find((c) => c.id === selected)!;
   useEffect(() => {
     document.title = `Settings · ${category.title} · Arc TV`;
@@ -80,14 +88,14 @@ export function SettingsScreen() {
   useEffect(() => {
     document.querySelector<HTMLElement>('.settings__cat[data-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [selected]);
-  if (tab && !isTab(tab) && tab !== "addons") return <Navigate to="/settings" replace />;
+  if ((tab && !isTab(tab) && tab !== "addons") || (category.wideOnly && !wideScreen)) return <Navigate to="/settings" replace />;
 
   return (
     <div className="page">
       <h1 className="t-display-md page__title">Settings</h1>
       <div className="settings">
         <nav className="settings__side" aria-label="Settings categories">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div className="settings__group" key={group.label}>
               <div className="settings__grouplabel">{group.label}</div>
               {group.items.map((c) => {
@@ -110,10 +118,11 @@ export function SettingsScreen() {
             <span className="settings__headicon" aria-hidden="true">{category.icon}</span>
             <div>
               <h2 id="pane-title" className="t-title-lg" style={{ margin: 0 }}>{category.title}</h2>
-              <p className="t-body-sm c-text-2" style={{ margin: "2px 0 0" }}>{category.subtitle}</p>
+              <p className="t-body-sm c-text-2" style={{ margin: "2px 0 0" }}>{selected === "home-rows" && !modern ? "Choose which rows show up on Home" : category.subtitle}</p>
             </div>
           </header>
           {selected === "account" ? <AccountPane /> : null}
+          {selected === "layout" ? <LayoutPane /> : null}
           {selected === "addons" ? <AddonsPane /> : null}
           {selected === "home-rows" ? <><TrailerAutoplayToggle /><HomeRowsPane /></> : null}
           {selected === "blocked-genres" ? <BlockedGenresPane /> : null}
@@ -127,6 +136,72 @@ export function SettingsScreen() {
         </section>
       </div>
     </div>
+  );
+}
+
+const LAYOUTS: Array<{ id: LayoutChoice; title: string; text: string }> = [
+  { id: "modern", title: "Modern", text: "A large featured card, tall posters that open as you point at them, and walls of posters lit by their own colours." },
+  { id: "original", title: "Original", text: "The classic ArcTV: a full-width picture at the top, and rows and grids of posters with their names underneath." },
+];
+
+/** Settings → Layout: the modern pages or the ones before them. The change shows at once, starting with the bar at the top. */
+function LayoutPane() {
+  const choice = useLayoutChoice((s) => s.choice);
+  const setChoice = useLayoutChoice((s) => s.setChoice);
+  return (
+    <div>
+      <div className="layouts" role="radiogroup" aria-label="Layout">
+        {LAYOUTS.map((l) => (
+          <Surface key={l.id} className="layouts__card" scale={1.02} borderColor="var(--text)" onClick={() => setChoice(l.id)} role="radio" ariaLabel={`${l.title}. ${l.text}`} ariaChecked={choice === l.id} dataAttrs={{ on: choice === l.id }}>
+            <LayoutPicture of={l.id} />
+            <span className="layouts__name">
+              <span className="t-title-md">{l.title}</span>
+              <span className="layouts__tick" aria-hidden="true">{choice === l.id ? <MdCheck /> : null}</span>
+            </span>
+            <span className="t-body-sm c-text-2">{l.text}</span>
+          </Surface>
+        ))}
+      </div>
+      <p className="t-body-sm c-text-2" style={{ margin: "16px 0 0" }}>You can switch back at any time. This is kept on this device only, and phones always use their own layout.</p>
+    </div>
+  );
+}
+
+/** A small drawing of Home in that layout. */
+function LayoutPicture({ of }: { of: LayoutChoice }) {
+  const across = (count: number, x: number, y: number, width: number, height: number, gap: number, className: string) => Array.from({ length: count }, (_, i) => <rect key={i} className={className} x={x + i * (width + gap)} y={y} width={width} height={height} rx="2.5" />);
+  return (
+    <svg className="layouts__picture" viewBox="0 0 320 180" aria-hidden="true">
+      {of === "modern" ? (
+        <>
+          <rect className="layouts__glow" width="320" height="180" />
+          <rect className="layouts__mid" x="12" y="7" width="11" height="11" rx="3" />
+          <rect className="layouts__light" x="124" y="7" width="22" height="11" rx="5.5" />
+          {across(3, 152, 11, 16, 3, 6, "layouts__mid")}
+          <rect className="layouts__mid" x="292" y="9" width="16" height="7" rx="2" />
+          <rect className="layouts__photo" x="12" y="25" width="296" height="82" rx="9" />
+          <rect className="layouts__light" x="24" y="80" width="72" height="8" rx="3" />
+          <rect className="layouts__mid" x="24" y="93" width="48" height="4" rx="2" />
+          {across(6, 12, 114, 46, 18, 4, "layouts__tile")}
+          {across(6, 12, 140, 46, 69, 4, "layouts__tile")}
+        </>
+      ) : (
+        <>
+          <rect className="layouts__photo" width="320" height="104" />
+          <rect className="layouts__light" x="12" y="8" width="18" height="7" rx="2" />
+          <rect className="layouts__bar" x="92" y="5" width="136" height="13" rx="6.5" />
+          {across(5, 101, 10, 18, 3, 7, "layouts__light")}
+          <rect className="layouts__mid" x="284" y="6" width="24" height="11" rx="5.5" />
+          <rect className="layouts__light" x="12" y="50" width="80" height="9" rx="3" />
+          <rect className="layouts__mid" x="12" y="65" width="104" height="3.5" rx="1.5" />
+          <rect className="layouts__mid" x="12" y="72" width="88" height="3.5" rx="1.5" />
+          <rect className="layouts__light" x="12" y="83" width="34" height="12" rx="6" />
+          <rect className="layouts__mid" x="50" y="83" width="34" height="12" rx="6" />
+          {across(8, 12, 114, 32, 48, 6, "layouts__tile")}
+          {across(8, 12, 167, 22, 3.5, 16, "layouts__mid")}
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -419,7 +494,7 @@ function PlusSettingsPane() {
   return <SmartPickingToggle />;
 }
 
-/** The switch for the trailers on Home's rows. Kept on this device (see state/trailerAutoplay.ts); phones have no such panels, so no switch either. */
+/** The switch for the trailers on Home's rows. Kept on this device (see state/trailerAutoplay.ts); phones and the original layout have no such panels, so no switch either. */
 function TrailerAutoplayToggle() {
   const enabled = useTrailerAutoplay((s) => s.enabled);
   const setEnabled = useTrailerAutoplay((s) => s.setEnabled);

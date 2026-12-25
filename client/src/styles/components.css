@@ -170,6 +170,7 @@
 .topnav__logo.tvs:focus-visible .logo__img { filter: drop-shadow(0 0 7px rgba(25, 230, 255, 0.6)); }
 /* Over the Home / Detail picture the bar is a slim, soft shade rather than a thick dark band. */
 @media (min-width: 721px) {
+  .topnav:not(.topnav--modern)[data-transparent="true"] { padding-bottom: calc(6 * var(--dp)); }
   /* Over the picture there is no dark band any more: only the link pill and the profile chip have their own frosted background, and the logo gets a faint shadow so it reads on a bright picture. */
   .topnav[data-transparent="true"]::before, body:has(.wallpage) .topnav[data-top="true"]::before { background: none; }
   /* once such a page is scrolled its headings and buttons pass under the bar: they are blurred and dimmed there, so the profile picture and the logo do not sit on top of them */
@@ -225,21 +226,21 @@
 }
 
 .topnav__pill { display: none; }
-/* The bar on every page (not phones): the profile at the left, a search icon and plain links in the middle, the logo at the right, straight on the page. */
+/* The modern bar, on every page (not phones, nor the original layout of Settings → Layout): the profile at the left, a search icon and plain links in the middle, the logo at the right, straight on the page. */
 .topnav__profilecaret { display: none; }
 @media (min-width: 721px) {
-  header.topnav { height: var(--nav-h); align-items: center; gap: calc(24 * var(--dp)); padding-top: 0; padding-bottom: 0; }
-  header.topnav .topnav__items { position: relative; align-self: center; margin: 0 auto; }
+  header.topnav--modern { height: var(--nav-h); align-items: center; gap: calc(24 * var(--dp)); padding-top: 0; padding-bottom: 0; }
+  header.topnav--modern .topnav__items { position: relative; align-self: center; margin: 0 auto; }
   /* once the page is scrolled the links pass over posters, so they get their frosted pill back */
-  header.topnav[data-top="true"] .topnav__items { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  header.topnav .navitem { color: #fff; z-index: 1; flex-direction: column; justify-content: center; }
+  header.topnav--modern[data-top="true"] .topnav__items { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  header.topnav--modern .navitem { color: #fff; z-index: 1; flex-direction: column; justify-content: center; }
   /* the link's own name in bold, unseen, holds the width it has when selected: no link moves when the page changes */
-  header.topnav .navitem[data-label]::before { content: attr(data-label); content: attr(data-label) / ""; position: static; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; background: none; }
-  header.topnav .navitem[data-icon="true"] { padding-left: calc(12 * var(--dp)); padding-right: calc(12 * var(--dp)); }
-  header.topnav .navitem svg { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); min-width: 20px; min-height: 20px; }
-  header.topnav .navitem[data-selected="true"] { background-color: transparent; }
-  header.topnav .navitem[data-icon="true"]::before { content: none; }
-  header.topnav .navitem.tvs:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { z-index: 1; box-shadow: none; } /* a hovered link stays under the white, and casts nothing on it */
+  header.topnav--modern .navitem[data-label]::before { content: attr(data-label); content: attr(data-label) / ""; position: static; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; background: none; }
+  header.topnav--modern .navitem[data-icon="true"] { padding-left: calc(12 * var(--dp)); padding-right: calc(12 * var(--dp)); }
+  header.topnav--modern .navitem svg { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); min-width: 20px; min-height: 20px; }
+  header.topnav--modern .navitem[data-selected="true"] { background-color: transparent; }
+  header.topnav--modern .navitem[data-icon="true"]::before { content: none; }
+  header.topnav--modern .navitem.tvs:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) { z-index: 1; box-shadow: none; } /* a hovered link stays under the white, and casts nothing on it */
   /* the white on the current link; it slides to the next one, over the links, with black copies of them that stay in place (TopNav.tsx places it all) */
   .topnav__pill:not([hidden]) { display: block; position: absolute; z-index: 2; left: 0; top: 0; overflow: hidden; border-radius: 999px; background: #fff; color: #08080a; pointer-events: none; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
   .topnav__copies { position: absolute; left: 0; top: 0; }
@@ -251,18 +252,18 @@
   .topnav__items:has(.navitem[data-selected="true"]:focus-visible) .topnav__pill { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #08080a; }
   /* while the featured card is open the white moves to its Play button, and Home steps back to grey */
   body:has(.hero--card[data-expanded="true"]) .topnav__pill { background-color: #4d4e56; color: #fff; }
-  header.topnav .topnav__logo { align-self: center; margin-top: 0; }
-  header.topnav .topnav__profile { margin-left: 0; gap: calc(2 * var(--dp)); padding-right: 3px; border-radius: calc(10 * var(--dp)); background: none; }
-  header.topnav .topnav__profile:hover { background: rgba(255, 255, 255, 0.12); }
-  header.topnav .topnav__profileavatar { width: calc(44 * var(--dp)); border-radius: calc(7 * var(--dp)); }
-  header.topnav .topnav__profilename { display: none; }
-  header.topnav .topnav__profilecaret { display: block; width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); }
+  header.topnav--modern .topnav__logo { align-self: center; margin-top: 0; }
+  header.topnav--modern .topnav__profile { margin-left: 0; gap: calc(2 * var(--dp)); padding-right: 3px; border-radius: calc(10 * var(--dp)); background: none; }
+  header.topnav--modern .topnav__profile:hover { background: rgba(255, 255, 255, 0.12); }
+  header.topnav--modern .topnav__profileavatar { width: calc(44 * var(--dp)); border-radius: calc(7 * var(--dp)); }
+  header.topnav--modern .topnav__profilename { display: none; }
+  header.topnav--modern .topnav__profilecaret { display: block; width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); }
 }
 @media (min-width: 1101px) {
-  header.topnav .topnav__profile { grid-column: 1; grid-row: 1; justify-self: start; }
-  header.topnav .topnav__items { grid-column: 2; grid-row: 1; }
+  header.topnav--modern .topnav__profile { grid-column: 1; grid-row: 1; justify-self: start; }
+  header.topnav--modern .topnav__items { grid-column: 2; grid-row: 1; }
   .topnav__copies > span { font-size: calc(17 * var(--dp)); }
-  header.topnav .topnav__logo { grid-column: 3; grid-row: 1; justify-self: end; }
+  header.topnav--modern .topnav__logo { grid-column: 3; grid-row: 1; justify-self: end; }
 }
 
 /* ── Content rows and cards (ContentRow.kt / ContentCard.kt) ─────────────── */
@@ -501,46 +502,46 @@
 }
 /* These span (half of) the panel's width: the usual 8% grow on focus would push them past its edge. */
 .cardmenu__play, .cardmenu__secondary, .cardmenu__row { --tvs-scale: 1.02; }
-/* Wider than a phone: a small menu beside the poster it was opened from, which stays lit. The title's picture with its logo, a line of facts, a white Play, and one plain list. */
+/* The modern layout, wider than a phone: a small menu beside the poster it was opened from, which stays lit. The title's picture with its logo, a line of facts, a white Play, and one plain list. */
 @media (min-width: 721px) {
-  .cardmenu__scrim { --cm: min(var(--dp), calc(96vh / 700)); --cm-row: max(calc(46 * var(--cm)), 40px); background: rgba(4, 4, 6, 0.58); -webkit-backdrop-filter: none; backdrop-filter: none; touch-action: none; }
-  .cardmenu__scrim[data-beside] { display: block; padding: 0; background: none; overflow: hidden; }
-  .cardmenu__light { position: absolute; box-shadow: 0 0 0 3px #fff, 0 0 0 200vmax rgba(4, 4, 6, 0.58); pointer-events: none; animation: cardmenuFade 160ms ease-out; }
-  .cardmenu__light[data-off="true"] { inset: 0 !important; width: auto !important; height: auto !important; border-radius: 0 !important; box-shadow: none; background: rgba(4, 4, 6, 0.58); }
-  .cardmenu { width: max(calc(340 * var(--cm)), 290px); max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); padding: 0 calc(10 * var(--cm)) calc(10 * var(--cm)); gap: 0; border: 0; border-radius: calc(20 * var(--cm)); background: rgba(26, 26, 31, 0.9); -webkit-backdrop-filter: blur(34px) saturate(1.5); backdrop-filter: blur(34px) saturate(1.5); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.1); overscroll-behavior: contain; touch-action: pan-y; }
-  .cardmenu__scrim[data-beside] .cardmenu { position: absolute; animation: cardmenuOpen 180ms var(--ease); transform-origin: left center; }
-  .cardmenu__scrim[data-beside] .cardmenu[data-side="left"] { transform-origin: right center; }
-  .cardmenu > * { flex: none; }
-  .cardmenu__close { top: calc(12 * var(--cm)); right: calc(12 * var(--cm)); width: calc(36 * var(--cm)); height: calc(36 * var(--cm)); min-width: 32px; min-height: 32px; }
-  .cardmenu__close svg { width: calc(22 * var(--cm)); height: calc(22 * var(--cm)); min-width: 18px; min-height: 18px; }
-  .cardmenu__banner { height: auto; aspect-ratio: 16 / 9; min-height: 0; margin: 0 calc(-10 * var(--cm)); padding: 0 calc(24 * var(--cm)) calc(8 * var(--cm)); background: none; }
-  .cardmenu__backdrop { -webkit-mask-image: linear-gradient(#000 52%, transparent); mask-image: linear-gradient(#000 52%, transparent); }
-  .cardmenu__shade { background: linear-gradient(to top, rgba(20, 20, 24, 0.5), transparent 62%); }
-  .cardmenu__logo { max-width: 62%; max-height: calc(74 * var(--cm)); min-height: 0; }
-  .cardmenu__bannertitle { font-size: calc(24 * var(--cm)); }
-  .cardmenu__facts { display: flex; flex-wrap: wrap; min-height: calc(20 * var(--cm)); margin: calc(6 * var(--cm)) calc(14 * var(--cm)) calc(12 * var(--cm)); color: rgba(255, 255, 255, 0.8); font-size: max(calc(14.5 * var(--cm)), 12px); line-height: calc(20 / 14.5); font-weight: 600; }
-  .cardmenu__facts > span:not(:last-child)::after { content: "•"; margin: 0 0.5em; }
-  .cardmenu__play.tvs, .cardmenu__secondary.tvs, .cardmenu__row.tvs { --tvs-bg: transparent; --tvs-scale: 1; --tvs-border: #fff; justify-content: flex-start; gap: calc(14 * var(--cm)); min-height: var(--cm-row); padding: 0 calc(14 * var(--cm)); border: 0; color: rgba(255, 255, 255, 0.9); font-size: max(calc(17 * var(--cm)), 14px); font-weight: 600; text-align: left; box-shadow: none; }
-  .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row) svg { width: calc(23 * var(--cm)); height: calc(23 * var(--cm)); min-width: 19px; min-height: 19px; color: inherit; }
-  .cardmenu__play.tvs { --tvs-bg: #fff; color: #000; font-weight: 700; margin-bottom: calc(6 * var(--cm)); }
-  .cardmenu__grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .cardmenu__secondary.tvs[data-on="true"] { --tvs-bg: rgba(255, 255, 255, 0.1); color: #fff; animation: none; }
-  .cardmenu__secondary.tvs[data-on="true"] svg { animation: cardmenu-pop 320ms ease-out; }
-  .cardmenu__list { border-top: 0; padding: 0; }
-  .cardmenu__list:not(:empty)::before { content: ""; height: 1px; margin: calc(6 * var(--cm)) calc(14 * var(--cm)); background: rgba(255, 255, 255, 0.12); }
-  .cardmenu .cardmenu__chevron { display: none; }
-  .cardmenu__row.tvs[data-destructive="true"] { color: var(--coral-text); }
+  .cardmenu__scrim--modern { --cm: min(var(--dp), calc(96vh / 700)); --cm-row: max(calc(46 * var(--cm)), 40px); background: rgba(4, 4, 6, 0.58); -webkit-backdrop-filter: none; backdrop-filter: none; touch-action: none; }
+  .cardmenu__scrim--modern[data-beside] { display: block; padding: 0; background: none; overflow: hidden; }
+  :where(.cardmenu__scrim--modern) .cardmenu__light { position: absolute; box-shadow: 0 0 0 3px #fff, 0 0 0 200vmax rgba(4, 4, 6, 0.58); pointer-events: none; animation: cardmenuFade 160ms ease-out; }
+  :where(.cardmenu__scrim--modern) .cardmenu__light[data-off="true"] { inset: 0 !important; width: auto !important; height: auto !important; border-radius: 0 !important; box-shadow: none; background: rgba(4, 4, 6, 0.58); }
+  :where(.cardmenu__scrim--modern) .cardmenu { width: max(calc(340 * var(--cm)), 290px); max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); padding: 0 calc(10 * var(--cm)) calc(10 * var(--cm)); gap: 0; border: 0; border-radius: calc(20 * var(--cm)); background: rgba(26, 26, 31, 0.9); -webkit-backdrop-filter: blur(34px) saturate(1.5); backdrop-filter: blur(34px) saturate(1.5); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.1); overscroll-behavior: contain; touch-action: pan-y; }
+  .cardmenu__scrim--modern[data-beside] .cardmenu { position: absolute; animation: cardmenuOpen 180ms var(--ease); transform-origin: left center; }
+  .cardmenu__scrim--modern[data-beside] .cardmenu[data-side="left"] { transform-origin: right center; }
+  :where(.cardmenu__scrim--modern) .cardmenu > * { flex: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu__close { top: calc(12 * var(--cm)); right: calc(12 * var(--cm)); width: calc(36 * var(--cm)); height: calc(36 * var(--cm)); min-width: 32px; min-height: 32px; }
+  :where(.cardmenu__scrim--modern) .cardmenu__close svg { width: calc(22 * var(--cm)); height: calc(22 * var(--cm)); min-width: 18px; min-height: 18px; }
+  :where(.cardmenu__scrim--modern) .cardmenu__banner { height: auto; aspect-ratio: 16 / 9; min-height: 0; margin: 0 calc(-10 * var(--cm)); padding: 0 calc(24 * var(--cm)) calc(8 * var(--cm)); background: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu__backdrop { -webkit-mask-image: linear-gradient(#000 52%, transparent); mask-image: linear-gradient(#000 52%, transparent); }
+  :where(.cardmenu__scrim--modern) .cardmenu__shade { background: linear-gradient(to top, rgba(20, 20, 24, 0.5), transparent 62%); }
+  :where(.cardmenu__scrim--modern) .cardmenu__logo { max-width: 62%; max-height: calc(74 * var(--cm)); min-height: 0; }
+  :where(.cardmenu__scrim--modern) .cardmenu__bannertitle { font-size: calc(24 * var(--cm)); }
+  :where(.cardmenu__scrim--modern) .cardmenu__facts { display: flex; flex-wrap: wrap; min-height: calc(20 * var(--cm)); margin: calc(6 * var(--cm)) calc(14 * var(--cm)) calc(12 * var(--cm)); color: rgba(255, 255, 255, 0.8); font-size: max(calc(14.5 * var(--cm)), 12px); line-height: calc(20 / 14.5); font-weight: 600; }
+  :where(.cardmenu__scrim--modern) .cardmenu__facts > span:not(:last-child)::after { content: "•"; margin: 0 0.5em; }
+  :where(.cardmenu__scrim--modern) .cardmenu__play.tvs, :where(.cardmenu__scrim--modern) .cardmenu__secondary.tvs, :where(.cardmenu__scrim--modern) .cardmenu__row.tvs { --tvs-bg: transparent; --tvs-scale: 1; --tvs-border: #fff; justify-content: flex-start; gap: calc(14 * var(--cm)); min-height: var(--cm-row); padding: 0 calc(14 * var(--cm)); border: 0; color: rgba(255, 255, 255, 0.9); font-size: max(calc(17 * var(--cm)), 14px); font-weight: 600; text-align: left; box-shadow: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row) svg { width: calc(23 * var(--cm)); height: calc(23 * var(--cm)); min-width: 19px; min-height: 19px; color: inherit; }
+  :where(.cardmenu__scrim--modern) .cardmenu__play.tvs { --tvs-bg: #fff; color: #000; font-weight: 700; margin-bottom: calc(6 * var(--cm)); }
+  :where(.cardmenu__scrim--modern) .cardmenu__grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  :where(.cardmenu__scrim--modern) .cardmenu__secondary.tvs[data-on="true"] { --tvs-bg: rgba(255, 255, 255, 0.1); color: #fff; animation: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu__secondary.tvs[data-on="true"] svg { animation: cardmenu-pop 320ms ease-out; }
+  :where(.cardmenu__scrim--modern) .cardmenu__list { border-top: 0; padding: 0; }
+  :where(.cardmenu__scrim--modern) .cardmenu__list:not(:empty)::before { content: ""; height: 1px; margin: calc(6 * var(--cm)) calc(14 * var(--cm)); background: rgba(255, 255, 255, 0.12); }
+  :where(.cardmenu__scrim--modern) .cardmenu .cardmenu__chevron { display: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu__row.tvs[data-destructive="true"] { color: var(--coral-text); }
 }
 @keyframes cardmenuFade { from { opacity: 0; } }
 @keyframes cardmenuOpen { from { opacity: 0; transform: scale(0.96); } }
 @media (min-width: 721px) and (pointer: coarse) {
-  .cardmenu__scrim { --cm-row: max(calc(46 * var(--cm)), 44px); }
-  .cardmenu__close { width: 44px; height: 44px; }
+  .cardmenu__scrim--modern { --cm-row: max(calc(46 * var(--cm)), 44px); }
+  :where(.cardmenu__scrim--modern) .cardmenu__close { width: 44px; height: 44px; }
 }
 @media (min-width: 721px) and (hover: hover) {
-  .cardmenu :is(.cardmenu__secondary, .cardmenu__row).tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.14); box-shadow: none; }
-  .cardmenu .cardmenu__play.tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.86); box-shadow: none; }
-  .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row).tvs:not(:focus-visible):hover::after { opacity: 0; }
+  :where(.cardmenu__scrim--modern) .cardmenu :is(.cardmenu__secondary, .cardmenu__row).tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.14); box-shadow: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu .cardmenu__play.tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.86); box-shadow: none; }
+  :where(.cardmenu__scrim--modern) .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row).tvs:not(:focus-visible):hover::after { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cardmenu__light, .cardmenu__scrim .cardmenu { animation: none !important; } }
 
