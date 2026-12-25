@@ -4,8 +4,8 @@ import { focusElement } from "../../lib/spatialNav";
 import { HomePanel } from "./HomePanel";
 import { Shimmer } from "./Skeletons";
 
-/** How many places an open panel takes. */
-const OPEN_COLS = 3;
+/** An open panel's width in posters, as in the CSS: what is left when every other poster of a full row gives up a third of its width. */
+const openWidth = (cols: number) => (cols + 2) / 3;
 const narrow = () => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1100px)") : null);
 const watchNarrow = (onChange: () => void) => {
   const media = narrow();
@@ -16,7 +16,8 @@ const useColumns = () => (useSyncExternalStore(watchNarrow, () => narrow()?.matc
 
 /**
  * Movies and TV Shows on anything wider than a phone: large posters in rows. Each is one of Home's panels: resting the mouse on it, or moving keyboard focus to it, opens
- * it in place, three posters wide. The rest of its row slides aside, past the edge of the page, and comes back when it closes, so no title ever changes places.
+ * it in place, and the other posters of its row get narrower to make the room, so the whole row stays on the screen and no other row moves. An open panel always covers
+ * the place where its poster was, whichever was open before it, so it never opens away from under the mouse.
  */
 export function PosterWall({ items, onLoadMore, onOpen }: { items: Content[]; onLoadMore?: () => void; onOpen: (content: Content) => void }) {
   const cols = useColumns();
@@ -70,11 +71,10 @@ const WallRow = memo(
       },
       [onOpen],
     );
-    // one of the last in the row opens to the left: the row moves by as many places as it would stick out
-    const at = items.findIndex((c) => c.id === openId);
-    const shift = at < 0 ? 0 : Math.max(0, at + OPEN_COLS - cols);
+    // a short last row may have the room already
+    const squeeze = items.some((c) => c.id === openId) && items.length - 1 + openWidth(cols) > cols;
     return (
-      <div className="wall__row" role="none" style={{ "--shift": shift } as CSSProperties}>
+      <div className="wall__row" role="none" data-squeeze={squeeze || undefined}>
         {items.map((content) => (
           <div role="listitem" key={content.id} style={{ display: "contents" }}>
             <HomePanel content={content} style="STANDARD" open={openId === content.id} rowOpen={openId !== null} onOpenChange={setOpen} factsInside />

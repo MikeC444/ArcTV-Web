@@ -73,4 +73,23 @@ test.describe("home hero", () => {
     await netflix.click();
     await expect(page).toHaveURL(/\/streaming\/netflix$/);
   });
+
+  test("exactly six streaming services fit across, before and after the row is scrolled", async ({ page }) => {
+    const account = await newAccount("sixservices");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await openSignedIn(page, account);
+    const row = page.locator(".row--streaming");
+    await expect(row.locator(".card").nth(6)).toBeAttached({ timeout: 20_000 });
+    // [how many show at all, how many show whole]
+    const showing = () =>
+      row.evaluate((el) => {
+        const box = el.querySelector(".row__scroller")!.getBoundingClientRect();
+        const tiles = Array.from(el.querySelectorAll(".card")).map((tile) => tile.getBoundingClientRect());
+        return [tiles.filter((t) => t.right > box.left + 1 && t.left < box.right - 1).length, tiles.filter((t) => t.left > box.left - 1 && t.right < box.right + 1).length];
+      });
+    await expect.poll(showing).toEqual([6, 6]);
+    await row.locator(".row__scroller").evaluate((el) => el.scrollBy({ left: 130 })); // less than one tile
+    await expect.poll(() => row.locator(".row__scroller").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(showing).toEqual([6, 6]);
+  });
 });
