@@ -86,7 +86,7 @@ test.describe("browsing", () => {
     expect(bestLabels).toContain(await cards(page).first().getAttribute("aria-label"));
   });
 
-  test("posters fit 8 across at 1920 and 7 on a laptop (fewer on narrow windows) on every tab but Home and Search, whose panels are larger", async ({ page }) => {
+  test("posters fit 8 across at 1920 and 7 on a laptop (fewer on narrow windows) on every tab but Home and Search, whose pictures are larger", async ({ page }) => {
     const project = test.info().project.name;
     const expected = project.startsWith("desktop") ? 8 : project.startsWith("laptop") ? 7 : project.startsWith("tablet") ? 5 : 3;
     const account = await newAccount("posters");
@@ -107,13 +107,12 @@ test.describe("browsing", () => {
       expect(firstRowWidth, path).toBe(expected);
     }
 
-    // Search: Home's larger panels, or a phone's grids
+    // Search: a wall of landscape pictures, or a phone's grids
     await page.goto("/search?q=a");
     await expect(page.locator(".card:not([data-cw])").first()).toBeVisible({ timeout: 20_000 });
     if (page.viewportSize()!.width > 720) {
-      const row = page.locator(".searchpage .row[data-panels]").first();
-      await expect(row.locator(".card").nth(6)).toBeAttached({ timeout: 20_000 });
-      expect(await fitsAcross(row.locator(".card__surface"))).toBe(project.startsWith("tablet") ? 4 : 5);
+      await expect(page.locator(".stile").nth(3)).toBeAttached({ timeout: 20_000 });
+      expect(await page.locator(".stiles").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length)).toBe(project.startsWith("tablet") ? 2 : 3);
     } else expect(await fitsAcross(page.locator(".grid").first().locator(".card:not([data-cw]) .card__surface"))).toBeGreaterThanOrEqual(expected);
     await shot(page, "posters-small");
   });
@@ -185,16 +184,16 @@ test.describe("browsing", () => {
     await expect(page).toHaveURL(/\/movies$/);
   });
 
-  test("Search: results split into Movies and TV Shows; no-results state; query kept in the URL", async ({ page }) => {
+  test("Search: every match is shown (a phone splits them into Movies and TV Shows); no-results state; query kept in the URL", async ({ page }) => {
     const account = await newAccount("search");
     await openSignedIn(page, account, "/search");
     const wide = page.viewportSize()!.width > 720; // Search on a phone keeps its own layout
     if (!wide) await expect(page.getByText("Search for movies and TV shows across your installed addons.")).toBeVisible();
     await page.getByPlaceholder("Search movies and TV shows").fill("Crimson");
     await page.getByPlaceholder("Search movies and TV shows").press("Enter");
-    await expect(page.getByRole("heading", { name: "Movies" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: wide ? "Movies & TV Shows" : "Movies" })).toBeVisible();
     await expect(page).toHaveURL(/q=Crimson/);
-    const titles = await page.locator(wide ? ".searchpage [data-panels] .card__title" : ".grid .card__title").allTextContents();
+    const titles = await page.locator(wide ? ".stile .card__surface" : ".grid .card .card__surface").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
     expect(titles.length).toBeGreaterThan(0);
     expect(titles.every((t) => /crimson/i.test(t))).toBe(true);
     await shot(page, "search");
@@ -218,47 +217,55 @@ test.describe("browsing", () => {
     expect(asked.length).toBe(new Set(asked).size);
   });
 
-  test("Search has Home's look: ready to type, ideas first, then the best match on a large card and rows that open in place", async ({ page }) => {
+  test("Search: the field and a list of names at the left, a wall of pictures at the right, each lighting up the other", async ({ page }) => {
     const account = await newAccount("searchlook");
     await account.tv.installAddon(`${ADDON}/services/manifest.json`);
     await openSignedIn(page, account);
     await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Search" }).click();
     const field = page.getByPlaceholder("Search movies and TV shows");
+    const tiles = page.locator(".stile");
+    const names = page.getByRole("list", { name: "Matching titles" }).getByRole("link");
     await expect(field).toBeFocused();
     await expect(page.getByRole("link", { name: "Netflix titles" })).toBeVisible();
-    await expect(page.locator(".searchpage .panel").first()).toBeVisible();
+    await expect(tiles.first()).toBeVisible();
 
     await page.keyboard.type("Crimson");
-    const top = page.getByRole("region", { name: "Top result" });
-    await expect(top.getByRole("heading")).toHaveText(/crimson/i);
-    await expect(page.getByRole("link", { name: "Netflix titles" })).toHaveCount(0); // the ideas make room
+    await expect(page.getByRole("heading", { name: "Movies & TV Shows" })).toBeVisible();
+    await expect(names.first()).toHaveText(/crimson/i);
+    await expect(page.getByRole("link", { name: "Netflix titles" })).toHaveCount(0); // the services make room for the names
     await expect(page.locator("#search-suggestions")).toHaveCount(0); // and no list lies over the results
+    const side = (await field.boundingBox())!;
+    expect(side.x + side.width).toBeLessThan((await tiles.first().boundingBox())!.x);
 
+    // the arrow keys: down to the names (which light up their picture), across to the pictures, and back up to the field
     await page.keyboard.press("ArrowDown");
-    await expect(top.getByRole("button", { name: "Play" })).toBeFocused();
+    await expect(names.first()).toBeFocused();
+    await expect(tiles.first()).toHaveAttribute("data-active", "true");
+    await expect(tiles.first().locator(".stile__facts")).toHaveCSS("opacity", "1");
     await page.keyboard.press("ArrowUp");
     await expect(field).toBeFocused();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(tiles.first().locator(".card__surface")).toBeFocused();
+    await field.focus();
 
-    const card = page.locator(".searchpage [data-panels] .card").first();
-    await card.locator(".card__surface").hover();
-    const at = (await card.locator(".card__surface").boundingBox())!;
-    await page.mouse.move(at.x + 40, at.y + 60, { steps: 3 }); // the hover above may have scrolled the page, and a panel opens only for a mouse that moves
-    await expect(card).toHaveAttribute("data-open", "true");
-    await expect(card.locator(".panel__facts")).toBeVisible();
+    // the mouse: a picture lights up its name, and nothing changes size
+    const before = (await tiles.nth(1).boundingBox())!;
+    await page.mouse.move(before.x + 40, before.y + 40);
+    await page.mouse.move(before.x + 60, before.y + 60, { steps: 3 });
+    await expect(names.nth(1)).toHaveAttribute("data-active", "true");
+    expect((await tiles.nth(1).boundingBox())!.width).toBeCloseTo(before.width, 0);
 
-    const showAll = page.getByRole("button", { name: /^Show all/ }).first();
-    if (await showAll.count()) {
-      await showAll.click();
-      const [a, b] = await page.locator(".allresults .card__surface").evaluateAll((els) => els.slice(0, 2).map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
-      expect(b!.left).toBeGreaterThan(a!.right); // side by side, several to a line
-      expect(a!.width).toBeLessThan(page.viewportSize()!.width / 4);
-    }
-    await top.getByRole("button", { name: "More Info" }).click();
+    // the left side stays put while the pictures scroll
+    await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" as ScrollBehavior }));
+    expect(Math.abs((await field.boundingBox())!.y - side.y)).toBeLessThan(1);
+
+    await names.first().click();
     await expect(page).toHaveURL(/\/detail\//);
     await page.goBack();
     await expect(field).toHaveValue("Crimson");
-    await expect(top).toBeVisible();
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.getByRole("button", { name: "Crimson", exact: true }).click(); // it is among the recent searches now
+    await expect(names.first()).toHaveText(/crimson/i);
   });
 
   test("My List: add from Detail, appears newest-first, Watched filter, syncs to the account (and the TV)", async ({ page }) => {

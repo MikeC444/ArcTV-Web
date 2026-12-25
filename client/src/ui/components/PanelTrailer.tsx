@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { useTrailerAutoplay } from "../../state/trailerAutoplay";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Content } from "../../domain/types";
+import { useAuth } from "../../state/auth";
+import { useTrailer } from "../../state/trailer";
+import { autoplayWelcome, useTrailerAutoplay } from "../../state/trailerAutoplay";
 
 const PLAYER = "https://www.youtube-nocookie.com";
 /** A trailer that is not playing by then is given up. */
@@ -10,11 +13,42 @@ const MAX_TRIES = 3;
 /** YouTube lays its own pause icon and title over the first four seconds of any video, and has no way to turn them off: they play out unseen, behind the picture. */
 const CLEAR_MS = 4000;
 
+/** How long a title stays open before its trailer is fetched, unseen at first: it is on screen about five seconds later. */
+const TRAILER_MS = 200;
+
 const NOT_STARTED = -1;
 const ENDED = 0;
 const PLAYING = 1;
 const PAUSED = 2;
 const LOADING = 3;
+
+/** The trailers to play over a title while it is `open` (none until it has stayed open for a moment, and none if the person turned them off), and the sound switch they share. */
+export function usePanelTrailer(content: Content, open: boolean, details: Content | null) {
+  const autoplay = useTrailerAutoplay((s) => s.enabled);
+  const sound = useTrailerAutoplay((s) => s.sound);
+  const setSound = useTrailerAutoplay((s) => s.setSound);
+  const signedIn = useAuth((s) => s.status === "signedIn");
+  const [lingered, setLingered] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!open || !autoplay || !autoplayWelcome()) return undefined;
+    const wait = window.setTimeout(() => setLingered(true), TRAILER_MS);
+    const onHide = () => document.hidden && setLingered(false); // another tab or app came to the front
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearTimeout(wait);
+      document.removeEventListener("visibilitychange", onHide);
+      setLingered(false);
+    };
+  }, [open, autoplay]);
+  const known = content.trailerIds?.length ? content.trailerIds : details?.trailerIds;
+  // the account's own lookup (the Trailer button's) is only asked for a title whose addon lists none
+  const lookup = useTrailer(content, lingered && signedIn && !known?.length);
+  const looked = lookup.kind === "found" ? lookup.value : null;
+  const live = open && lingered;
+  const trailers = useMemo(() => (!live ? [] : known?.length ? known : looked ? [looked] : []), [live, known, looked]);
+  return { trailers, playing, setPlaying, sound, setSound };
+}
 
 /**
  * A trailer in YouTube's own (cookie-free) player, silent, filling the box it is put in. It is only a picture: no controls, nothing to focus or click.

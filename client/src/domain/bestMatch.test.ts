@@ -4,7 +4,7 @@ import type { Content } from "./types";
 
 const t = (title: string, type: Content["type"] = "MOVIE") => ({ id: title, title, type }) as Content;
 
-describe("bestMatch (the Top result on Search)", () => {
+describe("bestMatch (what Search shows first)", () => {
   it("prefers the exact name, wherever it is listed and whatever its kind", () => {
     expect(bestMatch("batman", [[t("Batman Begins"), t("Batman")]])?.title).toBe("Batman");
     expect(bestMatch("Breaking bad", [[t("El Camino: A Breaking Bad Movie")], [t("Breaking Bad", "TV_SHOW")]])?.title).toBe("Breaking Bad");
