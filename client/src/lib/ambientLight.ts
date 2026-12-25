@@ -1,7 +1,7 @@
 import { glowBackdrop } from "./imageSize";
 
 /**
- * The light Home's featured card throws on the page around it, made from its picture: each side takes on the colours at that side of the picture, like the
+ * The light Home's featured card (or the poster pointed at on Movies, TV Shows and My List) throws on the page around it, made from its picture: each side takes on the colours at that side of the picture, like the
  * lights at the back of a TV, mixed with the colour of the whole, as many pictures are black at the edges. The strength is evened out: a dark picture still
  * gives light, and a white one never so much that the menu's white text on top is hard to read.
  *
@@ -55,8 +55,8 @@ function paintLight(img: HTMLImageElement): HTMLCanvasElement | null {
   const picture = surface(PICTURE_W, PICTURE_H);
   const light = surface(LIGHT_W, LIGHT_H);
   if (!picture || !light) return null;
-  // the part of the picture the card shows (see .hero__layer img)
-  const height = Math.min(img.naturalHeight, (img.naturalWidth * PICTURE_H) / PICTURE_W);
+  // the part of the picture the card shows (see .hero__layer img); all of a poster, which is shown whole
+  const height = img.naturalHeight > img.naturalWidth ? img.naturalHeight : Math.min(img.naturalHeight, (img.naturalWidth * PICTURE_H) / PICTURE_W);
   picture.drawImage(img, 0, (img.naturalHeight - height) * 0.12, img.naturalWidth, height, 0, 0, PICTURE_W, PICTURE_H);
   soften(picture, 1);
 
