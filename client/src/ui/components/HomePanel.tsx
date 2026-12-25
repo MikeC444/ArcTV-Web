@@ -23,10 +23,11 @@ const TRAILER_MS = 200;
 /** "2h 7m", and "46m" rather than "0h 46m". */
 const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
 
-const metahub = (kind: "poster" | "background" | "logo", id: string) => (/^tt\d+$/.test(id) ? `https://images.metahub.space/${kind}/medium/${id}/img` : null);
+/** Metahub's picture of an IMDb title. */
+export const metahub = (kind: "poster" | "background" | "logo", id: string) => (/^tt\d+$/.test(id) ? `https://images.metahub.space/${kind}/medium/${id}/img` : null);
 
 /** The first of `sources` that loads; `fallback` when none does. */
-function Picture({ sources, className, lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; lazy?: boolean; fallback?: ReactNode }) {
+export function Picture({ sources, className, lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; lazy?: boolean; fallback?: ReactNode }) {
   const [failed, setFailed] = useState<readonly string[]>([]);
   const src = sources.find((url) => !!url && !failed.includes(url));
   if (!src) return <>{fallback}</>;
@@ -44,7 +45,7 @@ interface HomePanelProps {
 }
 
 /**
- * A title in one of Home's rows on anything wider than a phone: at rest only its tall poster. Resting the mouse on it, or moving keyboard focus to it, opens it in place:
+ * A title in one of Home's (and Search's) rows on anything wider than a phone: at rest only its tall poster. Resting the mouse on it, or moving keyboard focus to it, opens it in place:
  * it widens to its landscape picture (the panels after it move along) with the title's logo, and a line of facts and the description appear below.
  * Left open, it plays the title's trailer over the picture, without sound until asked, and stops as soon as it closes.
  */

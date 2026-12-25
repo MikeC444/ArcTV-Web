@@ -87,3 +87,30 @@ export async function searchAnime(providers: CatalogProvider[], query: string, o
   const toResults = (c: Collected): AnimeSearchResults => ({ items: mergeAll(c.lists), pending: c.pending, failed: c.failed });
   return toResults(await collect(asking, (provider, onPartial) => provider.searchAnime!(query, onPartial), (c) => onUpdate(toResults(c)), timeoutMs));
 }
+
+const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * The one title to put forward for a search: the exact name first, then a name that starts with what was typed, then one that has it in it.
+ * Within a list equals go by the addons' own order (most relevant first); a film and a show that fit equally well go by the newer one.
+ */
+export function bestMatch(query: string, lists: Content[][]): Content | null {
+  const q = plain(query);
+  const fit = (content: Content): number => {
+    const title = plain(content.title);
+    const bare = title.replace(/^(the|a|an) /, "");
+    if (title === q || bare === q) return title === q ? 4 : 3;
+    if (title.startsWith(q) || bare.startsWith(q)) return 2;
+    return title.includes(q) ? 1 : 0;
+  };
+  let best: { content: Content; score: number } | null = null;
+  for (const list of lists) {
+    let first: { content: Content; score: number } | null = null;
+    for (const content of list) {
+      const score = fit(content);
+      if (!first || score > first.score) first = { content, score };
+    }
+    if (first && (!best || first.score > best.score || (first.score === best.score && (first.content.year ?? 0) > (best.content.year ?? 0)))) best = first;
+  }
+  return best?.content ?? null;
+}

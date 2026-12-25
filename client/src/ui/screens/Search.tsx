@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { MdClose, MdHistory, MdSearch, MdSearchOff } from "react-icons/md";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { activeProviders } from "../../domain/registry";
-import { searchAnime, searchProviders, type AnimeSearchResults, type SearchResults } from "../../domain/search";
+import { bestMatch, searchAnime, searchProviders, type AnimeSearchResults, type SearchResults } from "../../domain/search";
 import type { Content } from "../../domain/types";
 import { pluralize } from "../../lib/format";
 import { routes } from "../../lib/routes";
+import { focusElement } from "../../lib/spatialNav";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { withoutBlocked } from "../../domain/blockedGenres";
 import { useAuth } from "../../state/auth";
 import { useBlockedSet } from "../../state/blockedGenres";
@@ -13,13 +15,15 @@ import { stashDetailPreview } from "../../state/pendingDetail";
 import { useRecentSearches } from "../../state/recentSearches";
 import { sectionWithWatched, useWatchedIds } from "../../state/hooks";
 import { ContentCard } from "../components/ContentCard";
+import { ResultRow, SearchIdeas, TopResult } from "../components/SearchPanels";
+import { HeroSkeleton } from "../components/Skeletons";
 import { EmptyState, Spinner } from "../components/States";
 
 type SearchState =
   | { kind: "idle" }
   | { kind: "searching" }
   /** `loading` while slower addons are still answering. */
-  | { kind: "results"; anime: Content[]; movies: Content[]; tvShows: Content[]; loading: boolean; animeAsked: number; animeFailed: number; animeDone: boolean }
+  | { kind: "results"; query: string; anime: Content[]; movies: Content[]; tvShows: Content[]; loading: boolean; animeAsked: number; animeFailed: number; animeDone: boolean }
   | { kind: "none"; query: string }
   | { kind: "error"; message: string };
 
@@ -27,7 +31,7 @@ type SearchState =
 function toState(query: string, r: SearchResults, a: AnimeSearchResults, total: number, animeAsked: number): SearchState {
   const loading = r.pending > 0 || a.pending > 0;
   if (r.movies.length || r.tvShows.length || a.items.length)
-    return { kind: "results", anime: a.items, movies: r.movies, tvShows: r.tvShows, loading, animeAsked, animeFailed: a.failed, animeDone: a.pending === 0 };
+    return { kind: "results", query, anime: a.items, movies: r.movies, tvShows: r.tvShows, loading, animeAsked, animeFailed: a.failed, animeDone: a.pending === 0 };
   if (loading) return { kind: "searching" };
   return total > 0 && r.failed === total ? { kind: "error", message: "Couldn't reach your installed addons. Check your connection and try again." } : { kind: "none", query };
 }
@@ -48,6 +52,16 @@ export function SearchScreen() {
   const userId = useAuth((s) => s.user?.id);
   const recents = useRecentSearches((s) => s.items);
   const generation = useRef(0);
+  const wide = useWideLayout();
+  const [wash, setWash] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+
+  // On a computer the page opens ready to type in (not when coming back to results, nor on touch, where it would bring up the keyboard).
+  useEffect(() => {
+    if (wide && !urlQuery && window.matchMedia?.("(hover: hover)").matches) input.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     useRecentSearches.getState().load();
@@ -89,22 +103,26 @@ export function SearchScreen() {
 
   // Search as you type: wait for a short pause, and never for a single letter.
   const typedAt = useRef(false);
+  // The router hands out a new setParams each time the address changes. As a dependency it ran the same search a second time, and that second
+  // change of address took the page back to the top just as someone began to scroll the results.
+  const putInUrl = useRef(setParams);
+  putInUrl.current = setParams;
   useEffect(() => {
     if (!typedAt.current) return undefined;
     const q = query.trim();
     if (q === "") {
       generation.current++;
       setState({ kind: "idle" });
-      setParams({}, { replace: true });
+      putInUrl.current({}, { replace: true });
       return undefined;
     }
     if (q.length < 2) return undefined;
     const timer = window.setTimeout(() => {
-      setParams({ q }, { replace: true });
+      putInUrl.current({ q }, { replace: true });
       void submit(q);
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [query, setParams, submit]);
+  }, [query, submit]);
 
   const shown = useMemo(() => {
     if (state.kind !== "results") return { anime: [] as Content[], movies: [] as Content[], tvShows: [] as Content[] };
@@ -112,7 +130,9 @@ export function SearchScreen() {
   }, [state, blocked]);
   const suggestions = useMemo(() => [...shown.anime, ...shown.movies, ...shown.tvShows].slice(0, SUGGESTION_COUNT), [shown]);
   const animeIds = useMemo(() => new Set(shown.anime.map((c) => c.id)), [shown.anime]);
-  const showSuggestions = open && query.trim().length >= 2 && suggestions.length > 0;
+  const top = useMemo(() => (wide && state.kind === "results" ? bestMatch(state.query, [shown.anime, shown.movies, shown.tvShows]) : null), [wide, state, shown]);
+  // a phone lists the first matches under the field; on anything wider the results themselves are right there
+  const showSuggestions = !wide && open && query.trim().length >= 2 && suggestions.length > 0;
 
   const change = (value: string) => {
     typedAt.current = true;
@@ -145,6 +165,14 @@ export function SearchScreen() {
     else runNow(query);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (wide && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      const next = event.key === "ArrowDown" ? below.current?.querySelector<HTMLElement>(".recent__term, .hero__actions button, .card__surface") : document.querySelector<HTMLElement>('.navitem[data-selected="true"]');
+      if (!next) return;
+      event.preventDefault();
+      event.nativeEvent.stopPropagation();
+      focusElement(next);
+      return;
+    }
     if (event.key === "Escape" && showSuggestions) {
       event.preventDefault();
       event.nativeEvent.stopPropagation();
@@ -165,9 +193,23 @@ export function SearchScreen() {
   };
 
   const hasResults = shown.anime.length > 0 || shown.movies.length > 0 || shown.tvShows.length > 0;
+  // said only when an addon that has anime was asked
+  const noAnime =
+    state.kind === "results" && !shown.anime.length && state.animeAsked > 0 && state.animeDone ? (
+      <section aria-label="Anime">
+        <h2 className="t-title-lg search__heading">Anime</h2>
+        <p className="c-text-2 t-body-md page__pad">
+          {state.animeFailed >= state.animeAsked ? "Your anime addons didn't answer. Try again in a moment." : `No anime matched "${query.trim()}" in your anime addons.`}
+        </p>
+      </section>
+    ) : null;
+  // the kind the top result belongs to comes first
+  const kinds = [{ title: "Anime", items: shown.anime }, { title: "Movies", items: shown.movies }, { title: "TV Shows", items: shown.tvShows }].sort((a, b) => Number(!!top && b.items.includes(top)) - Number(!!top && a.items.includes(top)));
+  const none = state.kind === "none" || (state.kind === "results" && !hasResults);
   return (
-    <div className="page">
-      <h1 className="t-display-md page__title">Search</h1>
+    <div className={wide ? "home searchpage" : "page"} style={wide && wash ? ({ "--wash": wash } as CSSProperties) : undefined}>
+      {wide ? <div className="home__wash" aria-hidden="true" data-on={wash ? "true" : "false"} /> : null}
+      <h1 className={wide ? "sr-only" : "t-display-md page__title"}>Search</h1>
       <form className="search__bar" onSubmit={onSubmit} role="search">
         <div className="sbar" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(false)}>
           <label className="sr-only" htmlFor="q">
@@ -177,13 +219,18 @@ export function SearchScreen() {
             <MdSearch aria-hidden="true" />
             <input
               id="q"
+              ref={input}
               className="sbar__input"
               type="search"
-              role="combobox"
-              aria-expanded={showSuggestions}
-              aria-controls="search-suggestions"
-              aria-activedescendant={showSuggestions && highlight >= 0 ? `suggestion-${highlight}` : undefined}
-              aria-autocomplete="list"
+              {...(wide
+                ? {}
+                : {
+                    role: "combobox",
+                    "aria-expanded": showSuggestions,
+                    "aria-controls": "search-suggestions",
+                    "aria-activedescendant": showSuggestions && highlight >= 0 ? `suggestion-${highlight}` : undefined,
+                    "aria-autocomplete": "list" as const,
+                  })}
               value={query}
               onChange={(e) => change(e.target.value)}
               onFocus={() => setOpen(true)}
@@ -222,7 +269,7 @@ export function SearchScreen() {
           ) : null}
         </div>
       </form>
-      <div aria-live="polite">
+      <div ref={below} aria-live={wide ? undefined : "polite"}>
         {state.kind === "idle" ? (
           <>
             {recents.length > 0 ? (
@@ -246,25 +293,37 @@ export function SearchScreen() {
                 </ul>
               </section>
             ) : null}
-            <p className="c-text-2 t-body-md page__pad">Search for movies and TV shows across your installed addons.</p>
+            {wide ? <SearchIdeas /> : <p className="c-text-2 t-body-md page__pad">Search for movies and TV shows across your installed addons.</p>}
           </>
         ) : null}
-        {state.kind === "searching" ? (
+        {/* on a wide page the results are far too much to read out as they change: one line says what there is */}
+        {wide ? (
+          <p className="sr-only" role="status">
+            {state.kind === "searching" ? "Searching…" : state.kind === "results" && hasResults && !state.loading ? `${pluralize(shown.anime.length + shown.movies.length + shown.tvShows.length, "result")} for ${state.query}` : ""}
+          </p>
+        ) : null}
+        {state.kind === "searching" && wide ? <HeroSkeleton /> : null}
+        {state.kind === "searching" && !wide ? (
           <div className="search__status page__pad">
             <Spinner small /> <span className="c-text-2 t-body-md">Searching…</span>
           </div>
         ) : null}
-        {state.kind === "results" && hasResults ? (
+        {state.kind === "results" && hasResults && wide ? (
+          <div onClickCapture={() => useRecentSearches.getState().add(query)}>
+            {top ? <TopResult content={top} onColor={setWash} /> : null}
+            {kinds.map(({ title, items }) => (items.length ? <ResultRow key={`${title}:${state.query}`} title={title} items={items} /> : null))}
+            {noAnime}
+            {state.loading ? (
+              <div className="search__status page__pad">
+                <Spinner small /> <span className="c-text-2 t-body-sm">Still checking other addons…</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {state.kind === "results" && hasResults && !wide ? (
           <div onClickCapture={() => useRecentSearches.getState().add(query)}>
             {shown.anime.length ? <ResultGrid title="Anime" items={shown.anime} watched={watched} /> : null}
-            {!shown.anime.length && state.animeAsked > 0 && state.animeDone ? (
-              <section aria-label="Anime">
-                <h2 className="t-title-lg search__heading">Anime</h2>
-                <p className="c-text-2 t-body-md page__pad">
-                  {state.animeFailed >= state.animeAsked ? "Your anime addons didn't answer. Try again in a moment." : `No anime matched "${query.trim()}" in your anime addons.`}
-                </p>
-              </section>
-            ) : null}
+            {noAnime}
             {shown.movies.length ? <ResultGrid title="Movies" items={shown.movies} watched={watched} /> : null}
             {shown.tvShows.length ? <ResultGrid title="TV Shows" items={shown.tvShows} watched={watched} /> : null}
             {state.kind === "results" && state.loading ? (
@@ -274,7 +333,8 @@ export function SearchScreen() {
             ) : null}
           </div>
         ) : null}
-        {state.kind === "none" || (state.kind === "results" && !hasResults) ? <EmptyState icon={<MdSearchOff size={48} />} title="No results" message={`Nothing found for "${state.kind === "none" ? state.query : query.trim()}". Try a different search.`} /> : null}
+        {none ? <EmptyState icon={<MdSearchOff size={48} />} title="No results" message={`Nothing found for "${state.kind === "none" ? state.query : query.trim()}". Try a different search.`} /> : null}
+        {none && wide ? <SearchIdeas /> : null}
         {state.kind === "error" ? <p className="c-coral t-body-md page__pad" role="alert">{state.message}</p> : null}
       </div>
     </div>
