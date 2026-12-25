@@ -19,7 +19,7 @@
 .home__wash { position: absolute; left: 0; right: 0; top: calc(max(74vh, 620px) - 34vh); height: 78vh; pointer-events: none; z-index: 0; background-color: var(--wash, transparent); opacity: 0; transition: opacity 900ms var(--ease), background-color 900ms var(--ease); --wash-radial: radial-gradient(ellipse 75% 70% at 50% 28%, #000 0%, rgba(0,0,0,0.55) 45%, transparent 100%); --wash-top: linear-gradient(to bottom, transparent 0%, #000 38%); -webkit-mask-image: var(--wash-radial), var(--wash-top); -webkit-mask-composite: source-in; mask-image: var(--wash-radial), var(--wash-top); mask-composite: intersect; }
 .home__wash[data-on="true"] { opacity: 0.3; }
 .home__rows { position: relative; z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .home__wash { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .home__wash { transition: none; } .home .home__light { animation: none; } }
 .home__rows { padding-top: calc(4 * var(--dp)); padding-bottom: calc(48 * var(--dp)); }
 .hero { position: relative; min-height: 74vh; overflow: hidden; }
 /* Each title is a slide (photo, scrims and text together). Changing title slides the new one in and the old one out; going back slides the other way. */
@@ -813,14 +813,15 @@
   .hero__meta .hero__metakind + span::before { content: none; }
 }
 @media (min-width: 721px) {
-  .home { --peek: calc(118 * var(--dp)); padding-top: var(--nav-h); }
+  .home { --peek: calc(118 * var(--dp)); --card-h: clamp(440px, calc(100vh - var(--nav-h) - var(--peek)), 62vw); padding-top: var(--nav-h); }
   .home .home__rows { margin-top: 0; padding-top: 0; }
 
-  /* the picture's colour tints the top of the page and fades out down the card */
-  .home .home__wash { top: 0; height: min(100vh, calc(var(--nav-h) + 62vw)); -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.45) 45%, transparent); }
-  .home .home__wash[data-on="true"] { opacity: 0.34; }
+  /* the light the card throws around it (HomeGlow.tsx): a tiny picture without detail, stretched from the top of the page to well below the card, where it fades out */
+  .home__glow { --spill: calc(240 * var(--dp)); position: absolute; top: 0; left: 0; right: 0; height: calc(var(--nav-h) + var(--card-h) + var(--spill)); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.5) calc(var(--spill) * 0.6), #000 var(--spill)); }
+  .home__light { position: absolute; inset: 0; width: 100%; height: 100%; animation: homeLight 1200ms var(--ease) both; }
+  @keyframes homeLight { from { opacity: 0; } }
 
-  .hero.hero--card { z-index: 1; margin: 0 var(--pad-x); min-height: 0; height: clamp(440px, calc(100vh - var(--nav-h) - var(--peek)), 62vw); border-radius: calc(26 * var(--dp)); background: var(--surface); isolation: isolate; box-shadow: 0 calc(18 * var(--dp)) calc(50 * var(--dp)) rgba(0, 0, 0, 0.45); }
+  .hero.hero--card { z-index: 1; margin: 0 var(--pad-x); min-height: 0; height: var(--card-h); border-radius: calc(26 * var(--dp)); background: var(--surface); isolation: isolate; box-shadow: 0 calc(18 * var(--dp)) calc(50 * var(--dp)) rgba(0, 0, 0, 0.45); }
   .hero--card::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; border: 2px solid rgba(255, 255, 255, 0.75); opacity: 0; pointer-events: none; transition: opacity var(--t-medium) var(--ease); }
   .hero--card[data-expanded="true"]::after { opacity: 1; }
 

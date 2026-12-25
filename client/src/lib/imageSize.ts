@@ -17,3 +17,8 @@ export function sharpPoster(url: string | null | undefined): string | null {
   if (!url) return null;
   return url.replace(/(\/poster\/)small(\/)/i, "$1medium$2").replace(/(\/t\/p\/)w(?:92|154|185|342)(\/)/i, "$1w500$2");
 }
+
+/** The other way round, for a picture that is only blurred into light (see HomeGlow): the smallest copy there is. */
+export function glowBackdrop(url: string): string {
+  return url.replace(/(\/background\/)(?:medium|large)(\/)/i, "$1small$2").replace(/(\/t\/p\/)(?:original|w\d+)(\/)/i, "$1w300$2");
+}
