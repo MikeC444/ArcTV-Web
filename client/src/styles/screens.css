@@ -849,8 +849,10 @@
 
   /* the streaming-service tiles as a strip of boxes, about six and a half across: low enough that the whole logo shows above the fold, and no captions (the logo says it) */
   .home .row--streaming { padding-top: calc(28 * var(--dp)); }
-  .home .row--streaming .row__scroller { gap: calc(14 * var(--dp)); }
-  .home .row--streaming .card[data-cw="true"] { width: calc((100% - 6 * 14 * var(--dp)) / 6.4); min-width: 150px; }
+  /* exactly six across: the row ends just past the sixth (12dp, room for its shadow; the gap is 14dp), so nothing of the seventh shows until it is scrolled */
+  .home .row--streaming .row__scroller { --edge: calc(12 * var(--dp)); gap: calc(14 * var(--dp)); margin-inline: calc(var(--pad-x) - var(--edge)); padding-inline: var(--edge); scroll-padding-inline: var(--edge); scroll-snap-type: x mandatory; }
+  .home .row--streaming .card { scroll-snap-align: start; } /* it always comes to rest on whole tiles */
+  .home .row--streaming .card[data-cw="true"] { width: calc((100% - 5 * 14 * var(--dp)) / 6); }
   .home .row--streaming .card__surface { aspect-ratio: auto; height: calc(128 * var(--dp)); }
   .home .row--streaming .svc__logo { padding: 0 20%; }
   .home .row--streaming .svc__logo img { max-height: calc(56 * var(--dp)); }
