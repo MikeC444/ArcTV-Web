@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { getModality } from "../../lib/modality";
 import { isDetailPath } from "../../lib/routes";
 import { useScrollMemory } from "../../lib/scrollMemory";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { CardActionsMenu } from "../components/CardActionsMenu";
 import { AndroidAppPromo } from "../components/AndroidAppPromo";
 import { MacAppPromo } from "../components/MacAppPromo";
@@ -28,7 +29,8 @@ export function AppShell() {
   const { pathname } = useLocation();
   useRouteFocus();
   useScrollMemory();
-  const overHero = pathname === "/" || isDetailPath(pathname);
+  const wide = useWideLayout();
+  const overHero = pathname === "/" || isDetailPath(pathname) || (wide && pathname === "/search"); // Search has Home's tinted page on anything wider than a phone
   const fullScreen = pathname.startsWith("/sources") || pathname.startsWith("/admin"); // like the TV's SourcesScreen: its own back arrow, no top navigation (the developer dashboard has its own rail)
   return (
     <>
