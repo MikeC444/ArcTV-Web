@@ -24,28 +24,30 @@ export interface Avatar {
   label: string;
   /** Picture file under /avatars/. */
   src: string;
+  /** The colour behind the figure in the picture. */
+  tone: string;
 }
 
-const avatar = (id: string, label: string): Avatar => ({ id, label, src: `/avatars/${id}.webp` });
+const avatar = (id: string, label: string, tone: string): Avatar => ({ id, label, src: `/avatars/${id}.webp`, tone });
 
 /** Preset avatars (pictures in public/avatars). The ids are what is stored (and what the Firestick app must map to its own artwork). */
 export const AVATARS: readonly Avatar[] = [
-  avatar("fox", "Fox"),
-  avatar("cat", "Cat"),
-  avatar("dog", "Dog"),
-  avatar("panda", "Panda"),
-  avatar("frog", "Frog"),
-  avatar("owl", "Owl"),
-  avatar("ghost", "Ghost"),
-  avatar("robot", "Robot"),
-  avatar("alien", "Alien"),
-  avatar("astronaut", "Astronaut"),
-  avatar("raccoon", "Raccoon"),
-  avatar("penguin", "Penguin"),
-  avatar("octopus", "Octopus"),
-  avatar("dragon", "Dragon"),
-  avatar("retro-tv", "Retro TV"),
-  avatar("lion", "Lion"),
+  avatar("fox", "Fox", "#055cdc"),
+  avatar("cat", "Cat", "#6b31c5"),
+  avatar("dog", "Dog", "#fbb607"),
+  avatar("panda", "Panda", "#8d3fe8"),
+  avatar("frog", "Frog", "#febc04"),
+  avatar("owl", "Owl", "#5118a4"),
+  avatar("ghost", "Ghost", "#681dd6"),
+  avatar("robot", "Robot", "#fec412"),
+  avatar("alien", "Alien", "#fa8223"),
+  avatar("astronaut", "Astronaut", "#5c1aec"),
+  avatar("raccoon", "Raccoon", "#7725f6"),
+  avatar("penguin", "Penguin", "#1873f4"),
+  avatar("octopus", "Octopus", "#08bdc2"),
+  avatar("dragon", "Dragon", "#6924ee"),
+  avatar("retro-tv", "Retro TV", "#711cfc"),
+  avatar("lion", "Lion", "#0d59d3"),
 ];
 
 /** Ids from the old colour-tile set that profiles may still carry, shown as the nearest new picture. */

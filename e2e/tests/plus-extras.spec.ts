@@ -125,12 +125,12 @@ test.describe("ArcTV Plus extras", () => {
     await expect(stats.locator(".stats__big")).toContainText("30 minutes"); // still only what was watched after the reset
   });
 
-  test("Your stats is its own tab in the You group, and shows a preview page without Plus, and is not marked as locked", async ({ page }) => {
+  test("Your stats is its own tile, and shows a preview page without Plus, and is not marked as locked", async ({ page }) => {
     const account = await newAccount("statstab");
-    await openSignedIn(page, account, "/settings/account");
-    const tab = page.getByRole("link", { name: "Your stats" }).or(page.locator(".settings__cat", { hasText: "Your stats" }));
+    await openSignedIn(page, account, "/settings");
+    const tab = page.locator(".settile", { hasText: "Your stats" });
     await expect(tab).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your stats" })).toHaveCount(0); // no longer under Account
+    await expect(page.getByRole("region", { name: "Your stats" })).toHaveCount(0);
 
     // the same account when the paywall is on and it has no Plus
     await page.route("**/user/plus", (route) =>
@@ -138,12 +138,12 @@ test.describe("ArcTV Plus extras", () => {
         ? route.fulfill({ json: { active: false, plan: null, validUntil: null, cancelAtPeriodEnd: false, paywall: true } })
         : route.continue(),
     );
-    await page.goto("/settings/account");
-    const locked = page.locator(".settings__cat", { hasText: "Your stats" }); // (not locked any more; the name is from when it was)
+    await page.goto("/settings");
+    const locked = page.locator(".settile", { hasText: "Your stats" }); // (not locked any more; the name is from when it was)
     await expect(locked).toHaveAttribute("data-locked", "false"); // no lock or Plus tag: it invites a click, and opens to a taste of the page
     await expect(locked).not.toContainText("Plus");
     await expect(locked).toBeEnabled();
-    await expect(page.locator(".settings__cat", { hasText: "Recommendations" })).toHaveAttribute("data-locked", "true"); // the others stay locked
+    await expect(page.locator(".settile", { hasText: "Recommendations" })).toHaveAttribute("data-locked", "true"); // the others stay locked
     await shot(page, "settings-stats-locked");
     await locked.click();
     await expect(page).toHaveURL(/\/settings\/stats/);

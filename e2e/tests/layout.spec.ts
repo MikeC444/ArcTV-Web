@@ -9,7 +9,7 @@ test.describe("Settings → Layout", () => {
     test.skip(info.project.name.startsWith("mobile"), "phones have one layout");
     const account = await newAccount("layout");
     await openSignedIn(page, account, "/settings");
-    await page.locator(".settings__cat", { hasText: "Layout" }).click();
+    await page.locator(".settile", { hasText: "Layout" }).click();
     await expect(choice(page, "Modern")).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".topnav__pill")).toBeVisible();
 
