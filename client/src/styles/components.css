@@ -499,6 +499,36 @@
 }
 /* These span (half of) the panel's width: the usual 8% grow on focus would push them past its edge. */
 .cardmenu__play, .cardmenu__secondary, .cardmenu__row { --tvs-scale: 1.02; }
+/* Wider than a phone: the look of a title's page. The picture with its logo, a line of facts, a white Play, and one plain list of actions. */
+@media (min-width: 721px) {
+  .cardmenu__scrim { --cm: min(var(--dp), calc(92vh / 790)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .cardmenu { width: max(calc(540 * var(--cm)), 380px); max-width: 100%; padding: 0 calc(24 * var(--cm)) calc(20 * var(--cm)); gap: 0; border: 0; border-radius: calc(26 * var(--cm)); box-shadow: 0 40px 110px rgba(0, 0, 0, 0.7); }
+  .cardmenu > * { flex: none; }
+  .cardmenu__banner { height: auto; aspect-ratio: 16 / 9; min-height: 0; margin: 0 calc(-24 * var(--cm)); padding: 0 calc(32 * var(--cm)) calc(14 * var(--cm)); }
+  .cardmenu__shade { inset: 0 0 -1px; background: linear-gradient(to top, var(--bg-elevated) 1%, rgba(20, 20, 23, 0.6) 26%, rgba(20, 20, 23, 0) 60%); }
+  .cardmenu__logo { max-width: 56%; max-height: calc(112 * var(--cm)); }
+  .cardmenu__facts { display: flex; flex-wrap: wrap; min-height: calc(24 * var(--cm)); margin: calc(8 * var(--cm)) calc(8 * var(--cm)) calc(16 * var(--cm)); font-size: max(calc(17 * var(--cm)), 13px); line-height: calc(24 / 17); font-weight: 600; }
+  .cardmenu__facts > span:not(:last-child)::after { content: "•"; margin: 0 0.55em; }
+  .cardmenu__play.tvs, .cardmenu__secondary.tvs, .cardmenu__row.tvs { --tvs-bg: transparent; --tvs-scale: 1; --tvs-border: #fff; justify-content: flex-start; gap: calc(17 * var(--cm)); min-height: max(calc(54 * var(--cm)), 44px); padding: 0 calc(20 * var(--cm)); border: 0; color: rgba(255, 255, 255, 0.88); font-size: max(calc(19 * var(--cm)), 14px); font-weight: 600; text-align: left; box-shadow: none; }
+  .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row) svg { width: calc(27 * var(--cm)); height: calc(27 * var(--cm)); min-width: 20px; min-height: 20px; color: inherit; }
+  .cardmenu__play.tvs { --tvs-bg: #fff; color: #000; font-weight: 700; margin-bottom: calc(6 * var(--cm)); }
+  .cardmenu__secondary.tvs[data-on="true"] { --tvs-bg: rgba(255, 255, 255, 0.1); color: #fff; animation: none; }
+  .cardmenu__secondary.tvs[data-on="true"] svg { animation: cardmenu-pop 320ms ease-out; }
+  .cardmenu__grid { gap: calc(3 * var(--cm)) calc(6 * var(--cm)); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardmenu__secondary:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .cardmenu__grid:has(.plus__soon) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .cardmenu__secondary { white-space: nowrap; }
+  .cardmenu__secondary.tvs:has(.plus__soon) { padding-right: 4px; gap: calc(12 * var(--cm)); }
+  .cardmenu__list { border-top: 0; padding: 0; }
+  .cardmenu__list:not(:empty)::before { content: ""; height: 1px; margin: calc(8 * var(--cm)) calc(20 * var(--cm)); background: rgba(255, 255, 255, 0.12); }
+  .cardmenu .cardmenu__chevron { display: none; }
+  .cardmenu__row.tvs[data-destructive="true"] { color: var(--coral-text); }
+}
+@media (min-width: 721px) and (hover: hover) {
+  .cardmenu :is(.cardmenu__secondary, .cardmenu__row).tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.14); box-shadow: none; }
+  .cardmenu .cardmenu__play.tvs:hover { --tvs-bg: rgba(255, 255, 255, 0.86); box-shadow: none; }
+  .cardmenu :is(.cardmenu__play, .cardmenu__secondary, .cardmenu__row).tvs:not(:focus-visible):hover::after { opacity: 0; }
+}
 
 /* The Download popup (developer accounts): the files that can be saved for one movie or episode */
 .dlpanel__scrim { align-items: flex-start; background: rgba(0, 0, 0, 0.72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding: 0; }

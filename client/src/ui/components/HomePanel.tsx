@@ -22,11 +22,11 @@ const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
 export const metahub = (kind: "poster" | "background" | "logo", id: string) => (/^tt\d+$/.test(id) ? `https://images.metahub.space/${kind}/medium/${id}/img` : null);
 
 /** The first of `sources` that loads; `fallback` when none does. */
-export function Picture({ sources, className, lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; lazy?: boolean; fallback?: ReactNode }) {
+export function Picture({ sources, className, alt = "", lazy, fallback = null }: { sources: (string | null | undefined)[]; className: string; alt?: string; lazy?: boolean; fallback?: ReactNode }) {
   const [failed, setFailed] = useState<readonly string[]>([]);
   const src = sources.find((url) => !!url && !failed.includes(url));
   if (!src) return <>{fallback}</>;
-  return <img className={className} src={src} alt="" loading={lazy ? "lazy" : "eager"} decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => setFailed((list) => [...list, src])} />;
+  return <img className={className} src={src} alt={alt} loading={lazy ? "lazy" : "eager"} decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => setFailed((list) => [...list, src])} />;
 }
 
 interface HomePanelProps {

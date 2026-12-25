@@ -7,12 +7,12 @@ test("Remove from Continue Watching: not watched, position forgotten", async ({ 
   const account = await newAccount("cw-remove");
   await account.tv.seedContinueWatching({ contentId: "fxm903", title: "Half Watched" });
   await openSignedIn(page, account);
-  const card = page.locator('.card[data-cw="true"] .card__surface').first();
+  const card = page.locator('.row[aria-label="Continue Watching"] .card__surface').first();
   await card.click({ button: "right" });
   const dialog = page.getByRole("dialog", { name: /Actions for/ });
   await expect(dialog.getByRole("button", { name: /Resume from 25m/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Remove from Continue Watching" }).click();
-  await expect(page.locator('.card[data-cw="true"]')).toHaveCount(0);
+  await expect(page.locator('.row[aria-label="Continue Watching"] .card')).toHaveCount(0);
 
   await expect.poll(async () => (await account.tv.get("/user/continue-watching")).body.items.length).toBe(0);
   const history = (await account.tv.get("/user/history")).body.items as Array<{ contentId: string; completed: boolean; positionMs: number }>;
@@ -22,6 +22,6 @@ test("Remove from Continue Watching: not watched, position forgotten", async ({ 
 
   await page.reload(); // still gone after a refresh, and still not watched
   await expect(page.locator(".hero")).toBeVisible();
-  await expect(page.locator('.card[data-cw="true"]')).toHaveCount(0);
+  await expect(page.locator('.row[aria-label="Continue Watching"] .card')).toHaveCount(0);
   await expect(page.locator(".card__watched")).toHaveCount(0);
 });

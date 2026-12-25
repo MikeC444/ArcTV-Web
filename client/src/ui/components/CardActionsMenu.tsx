@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MdAdd, MdCheck, MdChevronRight, MdClose, MdDelete, MdInfo, MdList, MdOutlineCheckCircle, MdPlayArrow, MdThumbDown, MdThumbUp, MdOutlineThumbDown, MdOutlineThumbUp, MdVisibilityOff } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
-import { formatElapsed } from "../../lib/format";
-import { sharpBackdrop } from "../../lib/imageSize";
+import type { Content } from "../../domain/types";
+import { formatElapsed, formatRuntime, pluralize } from "../../lib/format";
+import { sharpBackdrop, sharpPoster } from "../../lib/imageSize";
 import { routes } from "../../lib/routes";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAuth } from "../../state/auth";
 import { useCardMenu } from "../../state/cardMenu";
 import { useContinueWatching } from "../../state/continueWatching";
@@ -15,10 +17,13 @@ import { usePickedDismissed } from "../../state/pickedDismissed";
 import { useHasPlus } from "../../state/plusAccess";
 import { usePlusInvite } from "../../state/plusInvite";
 import { useCanOfferPlus } from "../../state/plusNudge";
+import { useTitleDetails } from "../../state/titleLogo";
+import { metahub, Picture } from "./HomePanel";
 import { Surface } from "./Surface";
 
 /** ui/components/CardActionsMenu.kt — what holding OK on a poster (or right-click / long-press) opens. */
 export function CardActionsMenu() {
+  const wide = useWideLayout();
   const content = useCardMenu((s) => s.target);
   const close = useCardMenu((s) => s.close);
   const navigate = useNavigate();
@@ -36,7 +41,10 @@ export function CardActionsMenu() {
   const [logoFailed, setLogoFailed] = useState(false);
   const [note, setNote] = useState(""); // what the last button press did, read out to screen readers (the buttons show it too)
 
-  useEffect(() => setNote(""), [content]);
+  useEffect(() => {
+    setNote("");
+    setLogoFailed(false);
+  }, [content]);
 
   useEffect(() => {
     if (!content) return;
@@ -85,6 +93,21 @@ export function CardActionsMenu() {
         }
       : null;
 
+  const pickedRemoval =
+    hasPlus && content.pickedForYou ? (
+      <Surface
+        className="cardmenu__row"
+        radius="10px"
+        onClick={() => {
+          dismissPick(content.id); // out of the row only: not a Like or Not for me, so it does not touch your taste profile
+          close();
+        }}
+      >
+        <MdVisibilityOff />
+        <span>Remove from Picked for you</span>
+      </Surface>
+    ) : null;
+
   return (
     <div className="scrim cardmenu__scrim" onMouseDown={(e) => e.target === e.currentTarget && close()} role="presentation">
       <div className="cardmenu" role="dialog" aria-modal="true" aria-label={`Actions for ${content.title}`} data-spatial-trap="true">
@@ -94,7 +117,9 @@ export function CardActionsMenu() {
 
         <div className="sr-only" role="status" aria-live="polite">{note}</div>
 
-        {content.backdropUrl ? (
+        {wide ? (
+          <Head key={content.id} content={content} />
+        ) : content.backdropUrl ? (
           <div className="cardmenu__banner">
             <img className="cardmenu__backdrop" src={sharpBackdrop(content.backdropUrl) ?? content.backdropUrl} alt="" referrerPolicy="no-referrer" />
             <div className="cardmenu__shade" />
@@ -198,19 +223,7 @@ export function CardActionsMenu() {
         </div>
 
         <div className="cardmenu__list">
-          {hasPlus && content.pickedForYou ? (
-            <Surface
-              className="cardmenu__row"
-              radius="10px"
-              onClick={() => {
-                dismissPick(content.id); // out of the row only: not a Like or Not for me, so it does not touch your taste profile
-                close();
-              }}
-            >
-              <MdVisibilityOff />
-              <span>Remove from Picked for you</span>
-            </Surface>
-          ) : null}
+          {wide ? null : pickedRemoval}
           {providerId ? (
             <Surface className="cardmenu__row" radius="10px" onClick={() => go(routes.detail(providerId, content.type, content.id, content.title))}>
               <MdInfo />
@@ -231,8 +244,44 @@ export function CardActionsMenu() {
               <MdChevronRight className="cardmenu__chevron" />
             </Surface>
           ) : null}
+          {wide ? pickedRemoval : null}
         </div>
       </div>
     </div>
+  );
+}
+
+/** The top of the menu on anything wider than a phone: the title's picture with its logo, and a line of facts. */
+function Head({ content }: { content: Content }) {
+  const details = useTitleDetails(content, true); // cards carry only part of it
+  // an addon without a landscape picture sends the poster in its place: anything wide is better than that
+  const own = content.backdropUrl !== content.posterUrl ? content.backdropUrl : null;
+  const isShow = content.type === "TV_SHOW";
+  const seasons = (details?.seasons.length ? details.seasons : content.seasons).filter((s) => s.seasonNumber > 0).length;
+  const runtime = content.runtimeMinutes ?? details?.runtimeMinutes;
+  const rating = content.rating ?? details?.rating;
+  const facts = [isShow ? "Show" : "Movie", content.year ?? details?.year, isShow ? (seasons ? pluralize(seasons, "Season") : null) : runtime ? formatRuntime(runtime).replace(/^0h /, "") : null].filter(Boolean);
+  return (
+    <>
+      <div className="cardmenu__banner">
+        <Picture
+          className="cardmenu__backdrop"
+          sources={[sharpBackdrop(own), own, metahub("background", content.id), details?.backdropUrl]}
+          fallback={<Picture className="cardmenu__backdrop" sources={[sharpPoster(content.posterUrl), content.posterUrl]} />}
+        />
+        <div className="cardmenu__shade" />
+        <Picture className="cardmenu__logo" alt={content.title} sources={[content.logoUrl, metahub("logo", content.id), details?.logoUrl]} fallback={<div className="cardmenu__bannertitle clamp-2">{content.title}</div>} />
+      </div>
+      <p className="cardmenu__facts">
+        {facts.map((part) => (
+          <span key={part}>{part}</span>
+        ))}
+        {rating != null ? (
+          <span>
+            <span aria-hidden="true">⭐</span> {rating.toFixed(1)} <span className="sr-only">IMDb Rating</span>
+          </span>
+        ) : null}
+      </p>
+    </>
   );
 }
