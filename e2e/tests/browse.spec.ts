@@ -513,6 +513,30 @@ test.describe("browsing", () => {
     await expect(page).toHaveURL(/\/movies$/);
   });
 
+  test("Movies: the background takes the colours of the poster, not of the title's landscape picture", async ({ page }) => {
+    const plain = (color: string, width: number, height: number) => ({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/></svg>` });
+    await page.route("https://pictures.example/**", (route) => route.fulfill(route.request().url().includes("poster") ? plain("#d01020", 200, 300) : plain("#0a5030", 320, 180)));
+    await page.route("**/catalog/**", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { metas?: object[] };
+      return route.fulfill({ response, json: { ...json, metas: json.metas?.map((m) => ({ ...m, poster: "https://pictures.example/poster.png", background: "https://pictures.example/wide.png" })) } });
+    });
+    const account = await newAccount("posterlight");
+    await openSignedIn(page, account, "/movies");
+    await expect(page.locator('.home__light[data-on="true"]')).toHaveCount(1, { timeout: 20_000 });
+    await page.waitForTimeout(2600);
+    const shot = (await page.screenshot({ clip: { x: 8, y: 320, width: 2, height: 2 } })).toString("base64");
+    const [red, green] = await page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const ctx = Object.assign(document.createElement("canvas"), { width: 2, height: 2 }).getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    }, shot);
+    expect(red! - green!).toBeGreaterThan(30);
+  });
+
   test("Movies: the background keeps its colours while the mouse crosses the posters, and changes once it settles", async ({ page }) => {
     // every title has a picture of its own, so that each would bring a new light
     await page.route(/\.(jpg|jpeg|png|webp)(\?.*)?$|images\.metahub/, (route) =>

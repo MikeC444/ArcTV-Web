@@ -350,7 +350,7 @@ function WallLayout({ title, sort, tabs, items, listKey, loading, onLoadMore, in
     document.title = `${title} · Arc TV`;
   }, [title]);
   const light = lit?.listKey === listKey ? lit.content : items[0];
-  const url = (light?.backdropUrl !== light?.posterUrl ? light?.backdropUrl : null) ?? light?.posterUrl ?? null;
+  const url = light?.posterUrl ?? light?.backdropUrl ?? null; // the poster: it is all one sees of a title here, and its landscape picture is often in quite other colours
   const last = useRef(url);
   if (url || !loading) last.current = url;
   return (
