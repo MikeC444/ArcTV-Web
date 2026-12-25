@@ -864,22 +864,22 @@
   .home .row[data-panels] .row__title { font-size: calc(22 * var(--dp)); line-height: calc(28 * var(--dp)); padding-bottom: calc(10 * var(--dp)); }
   .home .row[data-panels] .row__scroller { container-type: inline-size; transition: padding-bottom var(--panel-t) var(--ease); }
   .home .row[data-open] .row__scroller { padding-bottom: calc(var(--edge-safe) + var(--panel-info)); }
-  .home .card.panel {
+  :is(.home, .wall) .card.panel {
     --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols));
     --panel-h: calc(1.5 * var(--panel-w));
     --panel-open-w: min(100cqw, calc(var(--panel-h) * 16 / 9));
     container-type: normal; width: var(--panel-w); transition: width var(--panel-t) var(--ease);
   }
-  .home .card.panel[data-open] { width: var(--panel-open-w); }
-  .home .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
-  .home .panel .card__surface.tvs::before { content: none; }
-  .home .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
-  .home .panel[data-open] .card__surface.tvs::after { opacity: 1; }
-  .home .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
+  :is(.home, .wall) .card.panel[data-open] { width: var(--panel-open-w); }
+  :is(.home, .wall) .panel .card__surface.tvs { aspect-ratio: auto; height: var(--panel-h); --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); --tvs-scale: 1; }
+  :is(.home, .wall) .panel .card__surface.tvs::before { content: none; }
+  :is(.home, .wall) .panel .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
+  :is(.home, .wall) .panel[data-open] .card__surface.tvs::after { opacity: 1; }
+  :is(.home, .wall) .panel .card__surface.tvs:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]):not(#a) { transform: translateZ(0); box-shadow: none; } /* it grows by opening, so no lift; :not(#a) outranks the posters' own hover rule */
   /* both pictures keep their own size, centred, so nothing is stretched or zoomed while the frame opens around them */
-  .home .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
-  .home .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
-  .home .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
+  :is(.home, .wall) .panel .panel__poster { inset: 0 auto 0 50%; width: var(--panel-w); transform: translateX(-50%); }
+  :is(.home, .wall) .panel__wide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 200ms var(--ease); }
+  :is(.home, .wall) .panel[data-open] .panel__wide { opacity: 1; transition-duration: 300ms; }
   .panel__backdrop { position: absolute; top: 0; left: 50%; width: var(--panel-open-w); height: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
   /* The trailer fades in over the picture once it plays. Zoomed by a third: most trailers are wider than 16:9 and carry black bars, which this pushes out of the frame. */
   .panel__trailer { position: absolute; inset: 0; opacity: 0; transition: opacity 600ms var(--ease); pointer-events: none; }
@@ -900,10 +900,10 @@
   .panel__episode { padding: calc(3 * var(--dp)) calc(8 * var(--dp)); border-radius: calc(5 * var(--dp)); background: rgba(8, 8, 10, 0.86); color: #fff; font-weight: 700; font-size: calc(13 * var(--dp)); line-height: 1.3; }
   .panel__note svg { width: 1.3em; height: 1.3em; margin: -0.3em -0.1em -0.3em -0.3em; vertical-align: baseline; position: relative; top: 0.05em; }
   /* clear of the outline while open, with the logo and the note above it */
-  .home .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
+  :is(.home, .wall) .panel[data-cw][data-open] .card__progress { inset: auto calc(16 * var(--dp)) calc(14 * var(--dp)) calc(16 * var(--dp)); border-radius: 99px; overflow: hidden; }
   .panel[data-cw] :is(.panel__logo, .panel__name, .panel__note) { bottom: calc(30 * var(--dp)); }
-  .home .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
-  .home .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  :is(.home, .wall) .panel[data-open] .panel__episode { display: none; } /* the note says it, with the time left */
+  :is(.home, .wall) .panel .card__title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .panel__info { position: absolute; top: calc(var(--panel-h) + 12 * var(--dp)); left: 0; width: var(--panel-open-w); height: calc(var(--panel-info) - 12 * var(--dp)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 140ms var(--ease), visibility 0s 140ms; }
   .panel[data-open] .panel__info { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 260ms var(--ease) 120ms, visibility 0s; }
   .panel__facts { margin: 0; color: #fff; font-weight: 700; font-size: calc(16 * var(--dp)); line-height: calc(22 * var(--dp)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1077,3 +1077,37 @@
   .dep__play { gap: calc(14 * var(--dp)); padding: calc(10 * var(--dp)); }
   .dep__act { width: 36px; }
 }
+
+/* ── Movies and TV Shows on anything wider than a phone (PosterWall.tsx): a line of genres, then rows of large posters, each of which opens in place like Home's ── */
+@media (min-width: 721px) {
+  .wallpage { position: relative; min-height: 100vh; padding-top: calc(var(--nav-h) + 22 * var(--dp)); }
+  .wallpage > * { position: relative; }
+  /* the light of the title that was pointed at last (HomeGlow), over the whole window */
+  .wallpage > .home__glow { position: fixed; inset: 0; height: auto; -webkit-mask-image: linear-gradient(#000 20%, rgba(0, 0, 0, 0.45)); mask-image: linear-gradient(#000 20%, rgba(0, 0, 0, 0.45)); opacity: 0.72; }
+  .wallpage__head { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--dp)); padding: 0 var(--pad-x); }
+  .wallpage__head h1 { margin: 0; font-size: calc(42 * var(--dp)); line-height: 1.15; font-weight: 800; }
+
+  .stabs { position: relative; display: inline-flex; isolation: isolate; }
+  .stabs__tab { position: relative; flex: none; min-height: 40px; padding: 0 calc(20 * var(--dp)); border-radius: 999px; color: rgba(255, 255, 255, 0.88); font-size: max(calc(16 * var(--dp)), 13px); font-weight: 600; white-space: nowrap; }
+  .stabs__tab::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; transition: background-color var(--t-fast) var(--ease); }
+  .stabs__tab span { transition: color 160ms var(--ease); }
+  .stabs__tab[aria-pressed="true"] span { transition-delay: 170ms; } /* black once the white has reached it */
+  .stabs__tab[aria-pressed="true"] span { color: #08080a; }
+  .stabs__tab:hover:not([aria-pressed="true"]) { color: #fff; }
+  .stabs__tab:hover:not([aria-pressed="true"])::before { background: rgba(255, 255, 255, 0.2); }
+  .stabs__tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .stabs__pill { position: absolute; left: 0; top: 0; z-index: -1; border-radius: 999px; background: #fff; pointer-events: none; }
+  .stabs__pill[data-slide="true"] { transition: transform 420ms cubic-bezier(0.3, 0.9, 0.25, 1), width 420ms cubic-bezier(0.3, 0.9, 0.25, 1); }
+  .stabs--sort { flex: none; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); }
+  .stabs--genres { gap: calc(8 * var(--dp)); }
+  .stabs--genres .stabs__tab::before { background: rgba(255, 255, 255, 0.11); }
+
+  .wallpage__genres { overflow-x: auto; padding: calc(16 * var(--dp)) var(--pad-x) calc(14 * var(--dp)); }
+  .wall { --poster-gap: calc(16 * var(--dp)); --panel-t: 340ms; container-type: inline-size; display: flex; flex-direction: column; gap: var(--poster-gap); padding: calc(6 * var(--dp)) var(--pad-x) 0; overflow-x: clip; }
+  .wall__row { --panel-w: calc((100cqw - (var(--poster-cols) - 1) * var(--poster-gap)) / var(--poster-cols)); display: flex; gap: var(--poster-gap); transform: translateX(calc(-1 * var(--shift, 0) * (var(--panel-w) + var(--poster-gap)))); transition: transform var(--panel-t) var(--ease); }
+  .wall .card.panel { --panel-open-w: calc(3 * var(--panel-w) + 2 * var(--poster-gap)); flex: none; }
+  .wall .panel .panel__backdrop { object-position: center 25%; }
+  .wall .panel :is(.panel__logo, .panel__name) { bottom: calc(50 * var(--dp)); }
+  .wall .panel__wide .panel__facts { position: absolute; left: calc(20 * var(--dp)); right: 34%; bottom: calc(18 * var(--dp)); text-align: left; }
+}
+@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .stabs__pill[data-slide="true"], .stabs__tab span, .wall__row, .wall .card.panel { transition: none; } .wallpage .home__light { animation: none; } }

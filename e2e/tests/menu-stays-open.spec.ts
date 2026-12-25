@@ -44,9 +44,9 @@ test("poster menu: the picture, the facts and a white Play at the top; the poste
   const dialog = page.getByRole("dialog", { name: /Actions for/ });
   const picture = dialog.locator(".cardmenu__backdrop");
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-  const [box, frame] = [(await picture.boundingBox())!, (await dialog.boundingBox())!];
-  expect(Math.abs(box.width - frame.width)).toBeLessThan(2);
-  expect(box.height).toBeGreaterThan(150);
+  // once the menu has finished growing in
+  await expect.poll(async () => Math.abs((await picture.boundingBox())!.width - (await dialog.boundingBox())!.width)).toBeLessThan(2);
+  expect((await picture.boundingBox())!.height).toBeGreaterThan(150);
   await expect(dialog.locator(".cardmenu__facts")).toContainText(/^Movie/);
   await expect(dialog.getByRole("button", { name: "Play" })).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.keyboard.press("Escape");

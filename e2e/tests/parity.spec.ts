@@ -85,18 +85,16 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(box.x, 56 * DP, 2);
   });
 
-  test("Movies grid: 8 columns with 10dp gaps (RowsBrowseScreen.kt)", async ({ page }) => {
+  test("Movies: six 2:3 posters across with 16dp gaps", async ({ page }) => {
     const account = await newAccount("parity-grid");
     await openSignedIn(page, account, "/movies");
-    await expect(page.locator(".grid .card").first()).toBeVisible();
-    const cols = await page.locator(".grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-    expect(cols).toBe(8); // --poster-cols (the TV shows 7; the web fits more)
-    const a = (await page.locator(".grid .card__surface").nth(0).boundingBox())!;
-    const b = (await page.locator(".grid .card__surface").nth(1).boundingBox())!;
-    near(b.x - (a.x + a.width), 10 * DP); // --poster-gap
-    near(a.width, (1920 - 2 * 56 * DP - 7 * 10 * DP) / 8, 1.5);
+    await expect(page.locator(".wall .card").first()).toBeVisible();
+    await page.mouse.move(5, 5);
+    const a = (await page.locator(".wall .card__surface").nth(0).boundingBox())!;
+    const b = (await page.locator(".wall .card__surface").nth(1).boundingBox())!;
+    near(b.x - (a.x + a.width), 16 * DP);
+    near(a.width, (1920 - 2 * 56 * DP - 5 * 16 * DP) / 6, 1.5);
     near(a.height / a.width, 1.5, 0.01); // 2 : 3 poster
-    near(await page.locator(".page__title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 40 * DP); // displayMedium
   });
 
   test("Detail and Search share one arrangement: a column at the left, the rest at the right, starting at the page margin", async ({ page }) => {

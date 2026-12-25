@@ -7,6 +7,7 @@ import type { Content, ContentType } from "../../domain/types";
 import { distinctBy, interleave, shuffled } from "../../lib/format";
 import { routes } from "../../lib/routes";
 import { streamingServiceById } from "../../domain/streamingServices";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAddonsReady, useHasAnime, useStreamingServices, useWatchedIds, withWatched } from "../../state/hooks";
 import { withoutBlocked } from "../../domain/blockedGenres";
 import { useBlockedSet } from "../../state/blockedGenres";
@@ -17,7 +18,11 @@ import { Pill } from "../components/Buttons";
 import { ContentCard } from "../components/ContentCard";
 import { GenrePicker } from "../components/GenrePicker";
 import { SortPicker } from "../components/SortPicker";
+import { HomeGlow } from "../components/HomeGlow";
+import { PosterWall, PosterWallSkeleton } from "../components/PosterWall";
+import { ScrollRow } from "../components/ScrollRow";
 import { ServiceRows } from "../components/ServiceRows";
+import { SlideTabs } from "../components/SlideTabs";
 import { TopTenRow } from "../components/TopTenRow";
 import { GridSkeleton, PosterPlaceholder, WideGridSkeleton } from "../components/Skeletons";
 import { EmptyState, FullScreenError } from "../components/States";
@@ -271,15 +276,66 @@ function CatalogPage({ title, pager, emptyMessage, back, headExtra, intro, rows 
  * same filtered list, and a filtered list can be shared; choosing replaces the address rather than adding a history step.
  */
 function TypeScreen({ title, type }: { title: string; type: ContentType }) {
+  const wide = useWideLayout();
   const [params, setParams] = useSearchParams();
   const requested = params.get("genre");
   const blockedGenres = useBlockedSet();
   const options = useMemo(() => GENRE_OPTIONS[type].filter((g) => !blockedGenres.has(g.toLowerCase())), [type, blockedGenres]);
   const genre = requested && options.includes(requested) ? requested : null;
   const pager = usePager({ type: "type", value: type, genre });
-  const picker = <GenrePicker genres={options} value={genre} onChange={(g) => setParams(g ? { genre: g } : {}, { replace: true })} />;
-  return <CatalogPage title={title} pager={pager} headExtra={picker} emptyMessage={genre ? `No ${genre} ${title.toLowerCase()} found right now.` : "Nothing to show here right now."} />;
+  const choose = (g: string | null) => setParams(g ? { genre: g } : {}, { replace: true });
+  const emptyMessage = genre ? `No ${genre} ${title.toLowerCase()} found right now.` : "Nothing to show here right now.";
+  if (wide) return <WallPage title={title} pager={pager} genres={options} genre={genre} onGenre={choose} emptyMessage={emptyMessage} />;
+  return <CatalogPage title={title} pager={pager} headExtra={<GenrePicker genres={options} value={genre} onChange={choose} />} emptyMessage={emptyMessage} />;
 }
+
+const ALL_GENRES = "";
+
+/** Movies / TV Shows on anything wider than a phone: the sort at the right of the heading, the genres in a line, and a wall of posters, lit by the one last pointed at. */
+function WallPage({ title, pager, genres, genre, onGenre, emptyMessage }: { title: string; pager: Pager; genres: string[]; genre: string | null; onGenre: (genre: string | null) => void; emptyMessage: string }) {
+  const watched = useWatchedIds();
+  const blocked = useBlockedSet();
+  const navigate = useNavigate();
+  const [sort, setSort] = useState<SortMode>("FEATURED");
+  const [lit, setLit] = useState<Content | null>(null);
+  const items = useMemo(() => sortContent(withoutBlocked(pager.items, blocked), sort).map((c) => withWatched(c, watched)), [pager.items, sort, watched, blocked]);
+  const tabs = useMemo(() => [{ id: ALL_GENRES, label: "All genres" }, ...genres.map((g) => ({ id: g, label: g }))], [genres]);
+  useEffect(() => {
+    document.title = `${title} · Arc TV`;
+  }, [title]);
+  // another list starts with the light of its own first title
+  useEffect(() => setLit(null), [genre, sort]);
+  const noAddons = pager.status !== "loading" && activeProviders().length === 0;
+  const light = lit ?? items[0];
+  const body = noAddons ? (
+    <EmptyState icon={<MdExtension size={48} />} title="No addons installed" message="Install an addon to bring movies and TV shows into Arc TV." actionLabel="Browse Addons" actionIcon={<MdExtension />} onAction={() => navigate(routes.settings("addons"))} />
+  ) : pager.status === "loading" ? (
+    <PosterWallSkeleton />
+  ) : pager.status === "error" ? (
+    <FullScreenError message="Couldn't reach your installed addons. Check your connection and try again." onRetry={pager.retry} />
+  ) : items.length === 0 ? (
+    <p className="page__empty">{emptyMessage}</p>
+  ) : (
+    <PosterWall key={`${genre}|${sort}`} items={items} onLoadMore={pager.loadMore} onOpen={setLit} />
+  );
+  return (
+    <div className="wallpage">
+      <HomeGlow url={(light?.backdropUrl !== light?.posterUrl ? light?.backdropUrl : null) ?? light?.posterUrl ?? null} upcoming={NONE_UPCOMING} />
+      <div className="wallpage__head">
+        <h1>{title}</h1>
+        {noAddons ? null : <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />}
+      </div>
+      {noAddons ? null : (
+        <ScrollRow label="genres" contentKey={genres.join()} className="wallpage__genres hide-scroll">
+          <SlideTabs label="Genre" options={tabs} value={genre ?? ALL_GENRES} onChange={(g) => onGenre(g || null)} className="stabs--genres" primary />
+        </ScrollRow>
+      )}
+      {body}
+    </div>
+  );
+}
+const NONE_UPCOMING: readonly string[] = [];
+
 /**
  * The Anime tab: the anime catalogues of every installed addon that has them, in the order the addons rank them (not shuffled), with the genres those
  * catalogues list. The tab only exists while such an addon is installed, so opening the address without one goes Home.

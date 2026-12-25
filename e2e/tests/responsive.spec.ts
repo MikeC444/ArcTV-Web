@@ -90,4 +90,24 @@ test.describe("responsive layouts", () => {
     await expect(dialog.getByRole("button", { name: /Add to My List|Remove from My List/ })).toBeVisible();
     await expect(page).toHaveURL(/\/movies$/); // it did not open the title
   });
+
+  test("phones pick a genre from a drop-down, which Escape closes unchanged", async ({ page }, info) => {
+    test.skip(!info.project.name.startsWith("mobile"), "wider pages have a line of genres");
+    const account = await newAccount("genrepick");
+    await openSignedIn(page, account, "/movies");
+    const grid = page.locator(".grid .card__surface");
+    await expect(grid.first()).toBeVisible({ timeout: 20_000 });
+    const all = await grid.count();
+    const list = page.getByRole("listbox", { name: "Genre" });
+    await page.getByRole("button", { name: /All genres/ }).click();
+    await expect(list.getByRole("option")).toHaveCount(20);
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(page).toHaveURL(/\/movies$/);
+    await page.getByRole("button", { name: /All genres/ }).click();
+    await list.getByRole("option", { name: "Action" }).click();
+    await expect(page).toHaveURL(/\/movies\?genre=Action$/);
+    await expect(page.getByRole("button", { name: "Action" })).toBeVisible();
+    await expect.poll(() => grid.count(), { timeout: 20_000 }).toBeLessThan(all);
+  });
 });
