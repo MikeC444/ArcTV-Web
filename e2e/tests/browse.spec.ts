@@ -51,17 +51,50 @@ test.describe("browsing", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(title.split(" ")[0]!);
     await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
     await expect(page.getByText("IMDb Rating")).toBeVisible();
-    await expect(page.locator(".cast__member").first()).toBeVisible();
+    await expect(page.locator(".dwide__cast")).toContainText("Cast"); // names only here: with photos or parts they are a row of their own
     await shot(page, "detail-movie");
 
     await page.goto("/detail/test.arctv.fixture/TV_SHOW/fxs1");
     await expect(page.getByRole("heading", { name: "Seasons" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Play episode 1: Chapter 1/ })).toBeVisible();
     await page.getByRole("button", { name: "Season 2" }).click();
-    await expect(page.getByText("Season 2", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Season 2" })).toBeVisible();
     await expect(page.getByText("5 Episodes")).toBeVisible();
     await expect(page.getByRole("button", { name: /Play S1E1/ }).or(page.getByRole("button", { name: /Play/ }).first())).toBeVisible();
     await shot(page, "detail-series");
+  });
+
+  test("a title's page: the menu stays at the left while the episodes scroll at the right, and the arrow keys go between them", async ({ page }) => {
+    const account = await newAccount("detailwide");
+    await account.tv.seedContinueWatching({ contentId: "fxs1", type: "TV_SHOW", title: "Fixture Show", season: 1, episode: 2, positionMs: 600_000, durationMs: 2_400_000 });
+    await openSignedIn(page, account, "/detail/test.arctv.fixture/TV_SHOW/fxs1");
+    const play = page.getByRole("button", { name: "Resume S1E2" });
+    const second = page.locator(".dep").nth(1);
+    await expect(play).toBeVisible();
+    await expect(second).toHaveAttribute("data-next", "true"); // the one Resume plays is marked, with how far it got
+    await expect(second.getByRole("button", { name: /^Play episode 2: .*, 25% watched$/ })).toBeVisible();
+    for (const name of ["Trailer", "Download S1E2", "Add to My List", "Mark as watched"]) await expect(page.getByRole("group", { name: "Actions" }).getByRole("button", { name })).toBeVisible();
+
+    // side by side: everything about the title left of the episodes
+    const menu = (await play.boundingBox())!;
+    const list = (await second.boundingBox())!;
+    expect(menu.x + menu.width).toBeLessThan(list.x);
+    await page.evaluate(() => window.scrollTo({ top: 150, behavior: "instant" as ScrollBehavior }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    expect(Math.abs((await play.boundingBox())!.y - menu.y)).toBeLessThan(1);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
+
+    await play.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".deps :focus")).toHaveCount(1);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".dwide__side :focus")).toHaveCount(1);
+
+    // an episode's own tick
+    await page.getByRole("button", { name: /^Mark episode 1 as watched$/ }).click();
+    await expect(page.locator(".dep").first()).toHaveAttribute("data-watched", "true");
+    await page.locator(".dep").first().getByRole("button", { name: /^Play episode 1/ }).click();
+    await expect(page).toHaveURL(/\/(sources|player)\/test\.arctv\.fixture\/TV_SHOW\/fxs1\/1\/1/);
   });
 
   test("Movies: 8-column grid at 1920, infinite scroll loads further pages, sort pills reorder", async ({ page, request }) => {
@@ -273,12 +306,9 @@ test.describe("browsing", () => {
   test("My List: add from Detail, appears newest-first, Watched filter, syncs to the account (and the TV)", async ({ page }) => {
     const account = await newAccount("mylist");
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm2");
-    await expect(page.getByRole("button", { name: "More options" })).toBeVisible();
-    await page.getByRole("button", { name: "More options" }).click();
-    await page.getByRole("button", { name: "Add to Watchlist" }).click();
+    await page.getByRole("button", { name: "Add to My List" }).click();
     await page.goto("/detail/test.arctv.fixture/MOVIE/fxm5");
-    await page.getByRole("button", { name: "More options" }).click();
-    await page.getByRole("button", { name: "Add to Watchlist" }).click();
+    await page.getByRole("button", { name: "Add to My List" }).click();
     await page.getByRole("button", { name: "Mark as watched" }).click();
 
     await page.getByRole("link", { name: "My List" }).click();

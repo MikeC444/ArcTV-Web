@@ -6,6 +6,7 @@ import type { Content, ContentType, Episode, Season } from "../../domain/types";
 import type { LookupState } from "../../state/detailData";
 import { formatReleaseDate, formatRuntime } from "../../lib/format";
 import { CINEMETA_PROVIDER_ID, idFromSlug, routes } from "../../lib/routes";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAuth } from "../../state/auth";
 import { useContinueWatching } from "../../state/continueWatching";
 import { useDetail } from "../../state/detailData";
@@ -18,6 +19,7 @@ import { stashDetailPreview } from "../../state/pendingDetail";
 import { IconButton, ArcButton } from "../components/Buttons";
 import { BackButton } from "../components/BackButton";
 import { ContentRow } from "../components/ContentRow";
+import { DetailWide, DetailWideSkeleton } from "../components/DetailWide";
 import { DownloadPanel } from "../components/DownloadPanel";
 import { DOWNLOAD_INVITATION, PromoDialog } from "../components/PlusPromo";
 import { HomeSkeleton } from "../components/Skeletons";
@@ -44,13 +46,14 @@ export function DetailScreen({ kind }: { kind?: ContentType }) {
 
 function DetailPage({ providerId, type, id }: { providerId: string; type: ContentType; id: string }) {
   const watchedIds = useWatchedIds();
+  const wide = useWideLayout();
   const { state, trailer, releaseDate, reload } = useDetail(providerId, type, id, watchedIds);
 
   useEffect(() => {
     if (state.kind === "success") document.title = `${state.content.title} · Arc TV`;
   }, [state]);
 
-  if (state.kind === "loading") return <HomeSkeleton />;
+  if (state.kind === "loading") return wide ? <DetailWideSkeleton /> : <HomeSkeleton />;
   if (state.kind === "error") return <FullScreenError message={state.message} onRetry={reload} />;
   return <DetailContent key={state.content.id} content={state.content} similar={state.similar} providerId={providerId} trailer={trailer} releaseDate={releaseDate.kind === "found" ? releaseDate.value : releaseDate.kind === "notFound" ? "none" : null} />;
 }
@@ -71,6 +74,7 @@ function DetailContent({ content, similar, providerId, trailer, releaseDate }: {
   const toggleFeedback = useAccountAction(useFeedback((s) => s.toggle));
   const resume = useContinueWatching((s) => s.items.find((e) => e.providerId === providerId && e.contentId === content.id && e.contentType === content.type));
   const inList = items.some((i) => i.id === content.id);
+  const wide = useWideLayout();
   const [expanded, setExpanded] = useState(false);
   const compact = content.type === "MOVIE";
   const withProvider = useMemo(() => ({ ...content, providerId: content.providerId ?? providerId }), [content, providerId]);
@@ -111,6 +115,47 @@ function DetailContent({ content, similar, providerId, trailer, releaseDate }: {
   const leading = [releaseLabel, content.runtimeMinutes ? formatRuntime(content.runtimeMinutes) : null].filter(Boolean).join("   ");
   const isWatched = content.watched;
 
+  const popups = (
+    <>
+      {plusPopup ? <PromoDialog content={DOWNLOAD_INVITATION} onClose={() => setPlusPopup(false)} onGo={() => { setPlusPopup(false); navigate(routes.settings("plus")); }} /> : null}
+      {canDownload && downloading ? (
+        <DownloadPanel
+          target={{ type: content.type, id: content.id, season: downloadEpisode?.seasonNumber ?? null, episode: downloadEpisode?.episodeNumber ?? null }}
+          title={content.type === "TV_SHOW" && downloadEpisode ? `${content.title} S${downloadEpisode.seasonNumber}E${downloadEpisode.episodeNumber}` : content.title}
+          subtitle={[content.year, content.type === "TV_SHOW" ? (downloadEpisode ? `Show · S${downloadEpisode.seasonNumber}E${downloadEpisode.episodeNumber}` : "Show") : "Movie"].filter(Boolean).join(" • ")}
+          backdropUrl={content.backdropUrl}
+          logoUrl={content.logoUrl}
+          seasons={content.type === "TV_SHOW" ? content.seasons : undefined}
+          onPickEpisode={content.type === "TV_SHOW" ? setPickedEpisode : undefined}
+          onFileClicked={(file) => { reportDownloadEvent({ kind: "file", contentType: content.type, episode: content.type === "TV_SHOW", resolution: file.resolution, cached: file.cached }); if (downloadEpisode) setDownloaded((prev) => new Set(prev).add(episodeKey(downloadEpisode.seasonNumber, downloadEpisode.episodeNumber))); }}
+          onClose={() => { setDownloading(false); setPickedEpisode(null); }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (wide)
+    return (
+      <DetailWide
+        content={content}
+        similar={similar}
+        releaseLabel={releaseLabel}
+        playLabel={playLabel}
+        onPlay={() => goPlay(firstEpisode?.seasonNumber ?? null, firstEpisode?.episodeNumber ?? null)}
+        trailer={{ ready: !signedIn || trailer.kind === "found", none: signedIn && trailer.kind === "notFound", open: () => openTrailer(trailer.kind === "found" ? trailer.value : null) }}
+        onDownload={() => openDownload(null)}
+        inList={inList}
+        onToggleList={() => toggle(withProvider)}
+        watched={isWatched === true}
+        onToggleWatched={() => toggleWatched(withProvider)}
+        feedback={hasPlus ? feedback ?? "none" : canOffer ? "offer" : null}
+        onFeedback={(value) => (hasPlus ? toggleFeedback(content, value) : usePlusInvite.getState().open("picked"))}
+        nextEpisode={firstEpisode}
+        episodes={{ statuses, downloaded, onSetWatched: signedIn ? setWatched : undefined, onDownload: openDownload, onPlay: (e) => goPlay(e.seasonNumber, e.episodeNumber) }}
+      >
+        {popups}
+      </DetailWide>
+    );
   return (
     <div className="detail" data-compact={compact}>
       <div className="detail__backdrop" aria-hidden="true">
@@ -197,20 +242,7 @@ function DetailContent({ content, similar, providerId, trailer, releaseDate }: {
         </div>
       )}
       <div style={{ height: compact ? "calc(16 * var(--dp))" : "calc(48 * var(--dp))" }} />
-      {plusPopup ? <PromoDialog content={DOWNLOAD_INVITATION} onClose={() => setPlusPopup(false)} onGo={() => { setPlusPopup(false); navigate(routes.settings("plus")); }} /> : null}
-      {canDownload && downloading ? (
-        <DownloadPanel
-          target={{ type: content.type, id: content.id, season: downloadEpisode?.seasonNumber ?? null, episode: downloadEpisode?.episodeNumber ?? null }}
-          title={content.type === "TV_SHOW" && downloadEpisode ? `${content.title} S${downloadEpisode.seasonNumber}E${downloadEpisode.episodeNumber}` : content.title}
-          subtitle={[content.year, content.type === "TV_SHOW" ? (downloadEpisode ? `Show · S${downloadEpisode.seasonNumber}E${downloadEpisode.episodeNumber}` : "Show") : "Movie"].filter(Boolean).join(" • ")}
-          backdropUrl={content.backdropUrl}
-          logoUrl={content.logoUrl}
-          seasons={content.type === "TV_SHOW" ? content.seasons : undefined}
-          onPickEpisode={content.type === "TV_SHOW" ? setPickedEpisode : undefined}
-          onFileClicked={(file) => { reportDownloadEvent({ kind: "file", contentType: content.type, episode: content.type === "TV_SHOW", resolution: file.resolution, cached: file.cached }); if (downloadEpisode) setDownloaded((prev) => new Set(prev).add(episodeKey(downloadEpisode.seasonNumber, downloadEpisode.episodeNumber))); }}
-          onClose={() => { setDownloading(false); setPickedEpisode(null); }}
-        />
-      ) : null}
+      {popups}
     </div>
   );
 }

@@ -15,7 +15,8 @@ import { stashDetailPreview } from "../../state/pendingDetail";
 import { useRecentSearches } from "../../state/recentSearches";
 import { sectionWithWatched, useWatchedIds } from "../../state/hooks";
 import { ContentCard } from "../components/ContentCard";
-import { SearchIdeas, SearchNames, SearchStart, SearchTiles, SearchTilesSkeleton } from "../components/SearchWide";
+import { SearchIdeas, SearchNames, SearchStart } from "../components/SearchWide";
+import { WideTiles, WideTilesSkeleton } from "../components/WideTiles";
 import { EmptyState, Spinner } from "../components/States";
 
 type SearchState =
@@ -289,9 +290,9 @@ export function SearchScreen() {
             {state.kind === "searching" ? "Searching…" : wall.length && state.kind === "results" && !state.loading ? `${pluralize(wall.length, "result")} for ${state.query}` : ""}
           </p>
           {state.kind === "error" ? <p className="c-coral t-body-md" role="alert">{state.message}</p> : null}
-          {state.kind === "searching" ? <SearchTilesSkeleton /> : null}
+          {state.kind === "searching" ? <WideTilesSkeleton /> : null}
           {none ? noResults : null}
-          {wall.length ? <SearchTiles title="Movies & TV Shows" items={wall} active={active} onActive={setActive} /> : null}
+          {wall.length ? <WideTiles title="Movies & TV Shows" items={wall} active={active} onActive={setActive} /> : null}
           {wall.length ? noAnime : null}
           {state.kind === "results" && state.loading ? (
             <div className="search__status">

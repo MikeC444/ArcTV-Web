@@ -99,32 +99,18 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(await page.locator(".page__title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 40 * DP); // displayMedium
   });
 
-  test("Detail hero matches the Home hero: same type and button sizes", async ({ page }) => {
+  test("Detail and Search share one arrangement: a column at the left, the rest at the right, starting at the page margin", async ({ page }) => {
     const account = await newAccount("parity-detail");
-    await openSignedIn(page, account);
-    await expect(page.locator(".hero__content h1")).toBeVisible();
-    const size = (selector: string) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    const home = {
-      title: await size(".hero__content h1"),
-      meta: await size(".hero__meta"),
-      genres: await size(".hero__genres"),
-      desc: await size(".hero__desc"),
-      button: await page.locator(".hero__actions .mbtn").first().evaluate((el) => el.getBoundingClientRect().height),
-      round: await page.locator(".hero__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().height),
-    };
-    for (const path of ["/detail/test.arctv.fixture/MOVIE/fxm1", "/detail/test.arctv.fixture/TV_SHOW/fxs1"]) {
-      await page.goto(path);
-      await expect(page.locator(".detail__col h1")).toBeVisible();
-      near(await size(".detail__col h1"), home.title, 0.6);
-      near(await size(".detail__meta"), home.meta, 0.6);
-      near(await size(".detail__genres"), home.genres, 0.6);
-      near(await size(".detail__desc"), home.desc, 0.6);
-      near(await page.locator(".detail__actions .mbtn").first().evaluate((el) => el.getBoundingClientRect().height), home.button, 0.6);
-      near(await page.locator(".detail__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().height), home.round, 0.6);
-      near(await page.locator(".detail__hero").evaluate((el) => el.getBoundingClientRect().height), 0.74 * 1080, 2);
-      const col = (await page.locator(".detail__col").boundingBox())!;
-      const hero = (await page.locator(".detail__hero").boundingBox())!;
-      near(col.y + col.height / 2, hero.y + hero.height / 2, 2); // a block centred on the photo
+    for (const [path, left, right] of [["/search?q=a", ".searchpage__side", ".searchpage__main"], ["/detail/test.arctv.fixture/MOVIE/fxm1", ".dwide__menu", ".dwide__main"], ["/detail/test.arctv.fixture/TV_SHOW/fxs1", ".dwide__menu", ".dwide__main"]] as const) {
+      if (path.startsWith("/search")) await openSignedIn(page, account, path);
+      else await page.goto(path);
+      await expect(page.locator(right)).toBeVisible();
+      const side = (await page.locator(left).boundingBox())!;
+      const main = (await page.locator(right).boundingBox())!;
+      near(side.x, 56 * DP, 1);
+      near(main.x + main.width, 1920 - 56 * DP, 1);
+      near(side.width / 1920, 0.24, 0.02);
+      expect(main.x).toBeGreaterThan(side.x + side.width);
     }
   });
 
