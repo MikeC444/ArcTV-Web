@@ -1236,3 +1236,82 @@
   .setpanel .mbtn { --tvs-radius: 999px; }
 }
 @media (min-width: 721px) and (max-width: 1000px) { .settiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .setbanner { padding-inline: calc(28 * var(--dp)); } }
+
+/* ── "Who's watching?" in the modern layout: a tall card per profile in its picture's own colour, and a page lit by the one pointed at ── */
+@property --profile-light { syntax: "<color>"; inherits: true; initial-value: #4a4fd0; }
+@media (min-width: 721px) {
+  .profiles--modern { --tone: #4a4fd0; --turn: 22; --surface: rgba(255, 255, 255, 0.09); --surface-high: rgba(255, 255, 255, 0.16); --divider: rgba(255, 255, 255, 0.12); --text-2: rgba(255, 255, 255, 0.8); --text-3: rgba(255, 255, 255, 0.72); --accent: #fff; --brand-gradient-wide: linear-gradient(#fff, #fff); --profile-light: var(--tone); position: relative; isolation: isolate; background: var(--bg); transition: --profile-light 0.9s ease 0.12s; }
+  .profiles--modern::before { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(60vw 72vh at 50% 60%, color-mix(in srgb, var(--profile-light) 50%, transparent), transparent 74%), radial-gradient(70vw 46vh at 50% -10%, color-mix(in srgb, var(--profile-light) 24%, transparent), transparent 72%); }
+  .profiles--modern .mbtn { --tvs-radius: 999px; --tvs-scale: 1.04; }
+  .profiles--modern .profiles__top .mbtn, .profiles--modern .profiles__actions .mbtn { height: calc(46 * var(--dp)); padding: 0 calc(22 * var(--dp)); }
+  .profiles--modern .profiles__actions .mbtn__inner { font-size: calc(15.5 * var(--dp)); font-weight: 700; }
+  .profiles--modern .profiles__body { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-content: center; justify-items: center; column-gap: calc(12 * var(--dp)); padding: calc(8 * var(--dp)) var(--pad-x) calc(64 * var(--dp)); }
+  .profiles--modern .profiles__body > * { grid-column: 1 / -1; }
+  .profiles--modern .profiles__title { font-size: calc(54 * var(--dp)); line-height: 1.12; font-weight: 800; letter-spacing: -0.015em; }
+  .profiles--modern .profiles__hint { margin-top: calc(8 * var(--dp)); color: var(--text-2); font-size: calc(18 * var(--dp)); line-height: 1.4; }
+  /* as many across as there are, never wider than fits; three to a row on small tablets */
+  .profiles--modern .profiles__grid { --card: min(calc(290 * var(--dp)), 38vh); display: grid; grid-template-columns: repeat(var(--cards), minmax(0, var(--card))); gap: calc(24 * var(--dp)); width: 100%; margin-top: calc(44 * var(--dp)); }
+  .profiles--modern .profiles__grid > li { display: block; width: 100%; min-width: 0; }
+
+  .profilecard { position: relative; display: block; width: 100%; aspect-ratio: 290 / 420; container-type: inline-size; overflow: hidden; color: #fff; text-align: left; }
+  .profilecard:not(.profilecard--add) { --tvs-bg: var(--tone); background: var(--tone); }
+  .profilecard.tvs { --tvs-shadow: 0 calc(24 * var(--dp)) calc(70 * var(--dp)) color-mix(in srgb, var(--tone) 60%, transparent); transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), opacity 0.28s var(--ease); }
+  .profilecard.tvs::after { z-index: 2; border-width: calc(4 * var(--dp)); }
+  .profilecard > .pavatar { position: absolute; left: 0; bottom: 21%; width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 0; }
+  .profilecard__foot { position: absolute; z-index: 1; inset: auto 0 0; display: flex; align-items: flex-end; gap: 6px; height: 40%; padding: 0 8cqw 8cqw; background: linear-gradient(transparent, color-mix(in srgb, var(--tone) 58%, #000) 52%); }
+  .profilecard__name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: clamp(18px, 11cqw, 40px); line-height: 1.12; padding-bottom: 0.04em; font-weight: 800; }
+  .profilecard__tag { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); font-size: max(12px, calc(13.5 * var(--dp))); line-height: 1.3; font-weight: 700; }
+  @container (max-width: 215px) { /* a narrow card: the tags go above the name */
+    .profilecard__foot { flex-flow: row wrap; align-content: flex-end; height: 52%; }
+    .profilecard__name { flex: 1 0 100%; order: 1; }
+  }
+  .profilecard__edit { position: absolute; z-index: 1; top: 7cqw; right: 7cqw; display: grid; place-items: center; width: calc(46 * var(--dp)); height: calc(46 * var(--dp)); border-radius: 50%; background: #fff; color: #08080a; font-size: calc(23 * var(--dp)); }
+  .profilecard--add { --tvs-bg: rgba(255, 255, 255, 0.075); }
+  .profilecard--add .profilecard__foot { background: none; }
+  .profilecard--add .profilecard__name { font-size: clamp(16px, 8.6cqw, 32px); font-weight: 700; }
+  .profilecard__plus { position: absolute; left: 50%; top: 43%; translate: -50% -50%; display: grid; place-items: center; width: 34%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, 0.13); font-size: calc(46 * var(--dp)); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+  .profilecard--add:is(:hover, :focus-visible) .profilecard__plus { background: #fff; color: #08080a; }
+  /* the others step back a little while one is pointed at */
+  .profiles__grid:has(.profilecard:is(:hover, :focus-visible)) .profilecard:not(:hover, :focus-visible) { opacity: 0.72; }
+
+  .profiles--modern .profiles__actions { margin-top: calc(44 * var(--dp)); }
+  .profiles--modern .profiles__skip { margin: calc(44 * var(--dp)) 0 0; }
+  .profiles--modern .profiles__actions:has(+ .profiles__skip) { grid-column: 2; }
+  .profiles--modern .profiles__actions + .profiles__skip { grid-column: 3; }
+  .profiles--modern .profiles__skip a { display: inline-flex; align-items: center; gap: calc(8 * var(--dp)); height: calc(46 * var(--dp)); padding: 0 calc(22 * var(--dp)); border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: calc(15.5 * var(--dp)); font-weight: 700; text-decoration: none; }
+  .profiles--modern .profiles__skip a:is(:hover, :focus-visible) { background: #fff; color: #08080a; }
+  .profiles--modern .profiles__skip svg { width: calc(21 * var(--dp)); height: calc(21 * var(--dp)); }
+
+  /* its two windows */
+  .profiles--modern .scrim { background: rgba(0, 0, 0, 0.62); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .profiles--modern .dialog { --bg-elevated: #17171c; border-radius: calc(28 * var(--dp)); padding: calc(30 * var(--dp)); }
+  .profiles--modern .dialog h2 { font-size: calc(26 * var(--dp)); line-height: 1.25; font-weight: 800; }
+  .profiles--modern .dialog .switch { background: rgba(255, 255, 255, 0.22); border-color: transparent; }
+  .profiles--modern .dialog .switch > span { background: #fff; }
+  .profiles--modern .dialog .switch[data-checked="true"] { background: #fff; }
+  .profiles--modern .dialog .switch[data-checked="true"] > span { background: #111114; }
+  .profiles--modern .profilepin { width: min(calc(440 * var(--dp)), 100%); padding-top: calc(36 * var(--dp)); }
+  .profiles--modern .profilepin > .pavatar { border-radius: calc(26 * var(--dp)); }
+  .pinboxes { position: relative; display: flex; gap: calc(14 * var(--dp)); margin-top: calc(6 * var(--dp)); }
+  .pinboxes > span { display: grid; place-items: center; width: calc(66 * var(--dp)); height: calc(76 * var(--dp)); border-radius: calc(16 * var(--dp)); background: rgba(255, 255, 255, 0.09); }
+  .pinboxes > span[data-filled="true"]::before { content: ""; width: calc(16 * var(--dp)); height: calc(16 * var(--dp)); border-radius: 50%; background: #fff; }
+  .pinboxes > .pinfield { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; } /* the real field, over the boxes that draw it */
+  .pinboxes > .pinfield:focus ~ span[data-next="true"], .pinboxes > .pinfield:focus ~ span[data-filled="true"]:last-child { box-shadow: 0 0 0 calc(2.5 * var(--dp)) #fff; }
+
+  .profiles--modern .profileedit { display: grid; grid-template-columns: calc(270 * var(--dp)) minmax(0, 1fr); align-items: start; gap: calc(20 * var(--dp)) calc(32 * var(--dp)); width: min(calc(960 * var(--dp)), 100%); }
+  .profiles--modern .profileedit > * { grid-column: 2; }
+  .profiles--modern .profileedit > h2 { grid-column: 1 / -1; }
+  .profiles--modern .profileedit > .profilecard { grid-column: 1; grid-row: 2 / span 6; border-radius: calc(24 * var(--dp)); }
+  .profiles--modern .profileedit .mfield { border: 0; border-radius: calc(14 * var(--dp)); background: rgba(255, 255, 255, 0.09); font-size: calc(18 * var(--dp)); padding: calc(13 * var(--dp)) calc(18 * var(--dp)); }
+  .profiles--modern .profileedit .mfield:focus { outline: calc(2.5 * var(--dp)) solid #fff; }
+  .profiles--modern .profileedit__avatar { --tvs-radius: calc(14 * var(--dp)) !important; }
+  .profiles--modern .profileedit .pill { padding: calc(10 * var(--dp)) calc(24 * var(--dp)); font-size: calc(16 * var(--dp)); }
+  .profiles--modern .profileedit .pinfield { border: 0; border-radius: calc(14 * var(--dp)); }
+  .profiles--modern .profileedit .t-label-sm { font-size: max(12px, calc(14 * var(--dp))); line-height: 1.45; letter-spacing: 0; }
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  .profiles--modern .profiles__grid { --card: min(calc(290 * var(--dp)), 27vh); display: flex; flex-wrap: wrap; justify-content: center; }
+  .profiles--modern .profiles__grid > li { width: min(var(--card), (100% - 2 * calc(24 * var(--dp))) / 3); }
+  .profiles--modern .profileedit { grid-template-columns: 190px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .profiles--modern, .profilecard.tvs { transition: none; } }
