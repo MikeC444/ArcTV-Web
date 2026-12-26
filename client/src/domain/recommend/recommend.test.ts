@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CATEGORY_WEIGHTS, MAX_PICKS_PER_SOURCE, MIN_INTERACTIONS_FOR_PERSONALISATION, SIGNAL_WEIGHTS } from "./config";
+import { CATEGORY_WEIGHTS, MIN_INTERACTIONS_FOR_PERSONALISATION, picksPerSource, SIGNAL_WEIGHTS } from "./config";
 import { recommend, type Candidate, type FeatureLoader } from "./engine";
 import { explainCandidate } from "./explain";
 import { featuresFromMeta, type Features } from "./features";
@@ -70,14 +70,14 @@ describe("preferences and score", () => {
     expect(scoreCandidate(META.heist2!, prefs)!.score).toBeLessThan(0);
     expect(cosine(new Map([["x", 1]]), new Map([["x", -2]]))).toBeCloseTo(-1);
   });
-  it("combines categories with the configured weights and renormalises when one is missing", () => {
+  it("combines categories with the configured weights and counts one the candidate says nothing about as nothing in common", () => {
     const prefs = buildPreferences(collectInteractions([input("heist1", { feedback: "like" })]), new Map([["heist1", META.heist1!]]));
     const full = scoreCandidate(META.heist2!, prefs)!;
     const expected = (CATEGORY_WEIGHTS.genre * full.categories.genre! + CATEGORY_WEIGHTS.director * full.categories.director! + CATEGORY_WEIGHTS.cast * full.categories.cast!) / (CATEGORY_WEIGHTS.genre + CATEGORY_WEIGHTS.director + CATEGORY_WEIGHTS.cast);
     expect(full.score).toBeCloseTo(expected);
     const genreOnly = scoreCandidate(f(["crime", "thriller"]), prefs)!;
     expect(Object.keys(genreOnly.categories)).toEqual(["genre"]);
-    expect(genreOnly.score).toBeCloseTo(genreOnly.categories.genre!); // weight renormalised to 100 %
+    expect(genreOnly.score).toBeCloseTo(CATEGORY_WEIGHTS.genre * genreOnly.categories.genre!); // not a better match for listing no director
   });
   it("handles missing metadata and empty preference vectors", () => {
     const prefs = buildPreferences(collectInteractions([input("heist1", { feedback: "like" })]), new Map([["heist1", META.heist1!]]));
@@ -262,14 +262,14 @@ describe("diversity step", () => {
     expect(picked.some((id) => id.startsWith("A"))).toBe(true);
     expect(picked.filter((id) => id.startsWith("H")).length).toBeLessThan(picked.length);
   });
-  it("lets no single movie explain more than MAX_PICKS_PER_SOURCE picks, and reasons stay truthful", async () => {
+  it("lets no single movie explain more than its share of the picks, and reasons stay truthful", async () => {
     const r = await go();
     const counts = new Map<string, number>();
     for (const item of r.items) {
       const m = /^Because you watched (\w+)$/.exec(item.reason ?? "");
       if (m) counts.set(m[1]!, (counts.get(m[1]!) ?? 0) + 1);
     }
-    expect(Math.max(...counts.values())).toBeLessThanOrEqual(MAX_PICKS_PER_SOURCE);
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(picksPerSource(OWN.length));
     expect(counts.size).toBeGreaterThanOrEqual(5);
   });
   it("still returns the best-scoring picks first and fills up to 20", async () => {
