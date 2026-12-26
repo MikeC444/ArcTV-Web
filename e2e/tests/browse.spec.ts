@@ -340,6 +340,11 @@ test.describe("browsing", () => {
     await expect(page.getByRole("heading", { name: "Pixar on Disney+" })).toBeVisible();
     await expect(wall).toHaveCount(6);
     await shot(page, "service-row");
+    // the page is lit in the service's colour, and in a picture's once it has been pointed at for a while
+    const light = page.locator(".svcpage__light");
+    await expect(light).toHaveAttribute("data-lit", "false");
+    await page.locator(".svcf__tile").nth(2).hover();
+    await expect(light).toHaveAttribute("data-lit", "true");
     await wall.nth(4).click();
     await expect(page).toHaveURL(/\/detail\//);
     await page.goBack();
