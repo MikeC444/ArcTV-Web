@@ -11,9 +11,12 @@ import { PanelTrailer, usePanelTrailer } from "./PanelTrailer";
 import { Surface } from "./Surface";
 
 /** How long the mouse rests on a panel before it opens, so crossing the page does not set the rows off; moving along a row that is already open is quicker. */
-const OPEN_MS = 220;
-const OPEN_NEXT_MS = 70;
+const OPEN_MS = 500;
+const OPEN_NEXT_MS = 300;
 const CLOSE_MS = 160;
+
+/** The panel the mouse is resting on, not open yet. The open one of the same row waits for it, so the row changes once and does not slide away under the mouse. */
+let opening: HTMLElement | null = null;
 
 /** "2h 7m", and "46m" rather than "0h 46m". */
 export const length = (minutes: number) => formatRuntime(minutes).replace(/^0h /, "");
@@ -60,15 +63,19 @@ export const HomePanel = memo(function HomePanel({ content, style, open, rowOpen
   const cancel = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
+    if (opening === rootRef.current) opening = null;
   }, []);
   const later = (next: boolean, ms: number) => {
     cancel();
+    if (next) opening = rootRef.current;
     timer.current = window.setTimeout(() => {
-      timer.current = null;
+      const row = rootRef.current?.closest(".row__scroller");
+      if (!next && opening && row?.contains(opening)) return later(false, CLOSE_MS);
+      cancel();
       onOpenChange(content.id, next);
     }, ms);
   };
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => cancel, [cancel, open]); // also once another panel has taken over
 
   // The menu opens beside the poster, with the same picture at its top: the panel closes behind it.
   const menuFrom = (element: HTMLElement) => {
