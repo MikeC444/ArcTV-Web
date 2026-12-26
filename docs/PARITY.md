@@ -171,6 +171,7 @@ Admin-only changes (the developer panel) are not ported: no TV or phone equivale
 
 | Change | Where it is | Web |
 |---|---|---|
+| How loud trailers are: a slider in Settings, Home Rows, under "Trailer sound", 10 to 100 % in steps of 10 | Firestick (unreleased) | ⬜ |
 | A movie's page: back in sight within a minute its trailer is there at once. Out of sight it plays on, silent and at a quarter of its speed, instead of being paused, so YouTube's title does not have to pass again (on the web about 4 s) | Firestick (unreleased) | ⬜ |
 | Cinemeta added when an account has no addon that offers catalogues (empty Home fix); the server now does this for every app version too (see `addonService.seedDefaultAddon` in the Firestick repo) | Firestick 0.3.1, phone (unreleased) | ⬜ the web app does not check this itself; the server fix covers it once deployed |
 | Settings → Addons on the TV: the whole addon row is the focusable on/off switch (bold border, On/Off label), Left returns to the category list, and long lists scroll fully clear of the bottom edge | Firestick (unreleased) | ➖ remote-control focus; the web page already scrolls and has a visible switch |
