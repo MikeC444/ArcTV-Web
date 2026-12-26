@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newAccount, openSignedIn } from "./helpers";
+import { letShortClipsPlay, newAccount, openSignedIn } from "./helpers";
 
 /**
  * Layout parity with the Firestick's Compose spec. The Fire TV reference is 960 × 540 dp at 2x = 1920 × 1080 px, so at
@@ -133,7 +133,10 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
 
   test("Player: control sizes and 360dp menu panel (PlayerScreen.kt, MenuOverlayScaffold.kt)", async ({ page }) => {
     const account = await newAccount("parity-player");
-    await openSignedIn(page, account, "/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
+    await openSignedIn(page, account);
+    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original"))); // the original player is the one that copies the TV app
+    await letShortClipsPlay(page);
+    await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
     await page.locator(".source", { hasText: "Fixture HLS" }).locator(".source__surface").click();
     await expect(page.locator("video.player__video")).toBeVisible();
     await page.mouse.move(300, 300);

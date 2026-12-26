@@ -118,3 +118,13 @@ export const cards = (page: Page) => page.locator(".card__surface");
 export async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${test.info().project.name}/${name}.jpg`, type: "jpeg", quality: 82 });
 }
+
+/** The fixture's clips are 12 seconds long; next to a runtime of 45 minutes the player takes one for a "not ready yet" placeholder. Without a runtime it plays them. */
+export async function letShortClipsPlay(page: Page) {
+  await page.route(/127\.0\.0\.1:7000\/(.*\/)?meta\//, async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { meta?: { runtime?: string } | null };
+    if (json.meta) delete json.meta.runtime;
+    await route.fulfill({ response, json });
+  });
+}

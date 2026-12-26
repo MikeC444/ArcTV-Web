@@ -92,3 +92,71 @@
 .ptime--btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pbottom .ptime--btn { min-width: 52px; }
 .pbig--inline { position: relative; left: auto; top: auto; transform: none; flex: none; }
+
+/* ── The modern player (Settings → Layout → Modern, wider than a phone): one floating glass bar, menus above it ── */
+.player--modern { --glass: rgba(26, 26, 32, 0.66); --glass-line: inset 0 0 0 1px rgba(255, 255, 255, 0.13); }
+/* The pieces fade one by one, not their parent: glass inside something half see-through has nothing behind it to blur and would flash. */
+.player--modern .pctl { opacity: 1; }
+.player--modern :is(.pctl__scrim, .ptop > *, .pbar) { opacity: 0; transition: opacity 250ms ease, transform 320ms var(--ease); }
+.player--modern .pctl[data-visible="true"] :is(.pctl__scrim, .ptop > *, .pbar) { opacity: 1; }
+.player--modern .pctl:not([data-visible="true"]) .pbar { transform: translateY(calc(14 * var(--dp))); }
+.player--modern .pctl__scrim { background: linear-gradient(rgba(0, 0, 0, 0.6), transparent 24%, transparent 62%, rgba(0, 0, 0, 0.55)); }
+.player--modern .ptop { gap: calc(20 * var(--dp)); padding: calc(36 * var(--dp)) calc(44 * var(--dp)); }
+.player--modern .ptop .ibtn { flex: none; width: calc(56 * var(--dp)); height: calc(56 * var(--dp)); --tvs-bg: var(--glass) !important; backdrop-filter: blur(24px) saturate(1.5); box-shadow: var(--glass-line); }
+.player--modern .ptop__title { align-items: flex-start; text-align: left; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6); }
+.ptop__name { max-width: 100%; font-size: calc(23.5 * var(--dp)); font-weight: 700; line-height: 1.25; }
+.ptop__sub { max-width: 100%; margin-top: 2px; font-size: max(14px, calc(17 * var(--dp))); line-height: 1.35; color: rgba(255, 255, 255, 0.84); }
+
+.pdock { display: block; width: min(calc(1364 * var(--dp)), 100% - 2 * calc(40 * var(--dp))); margin: 0 auto calc(40 * var(--dp)); padding: 0 !important; }
+.pbar { padding: calc(22 * var(--dp)) calc(28 * var(--dp)) calc(12 * var(--dp)); border-radius: calc(36 * var(--dp)); background: var(--glass); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45), var(--glass-line); }
+.pbar__time { display: flex; align-items: center; gap: calc(18 * var(--dp)); }
+.player--modern .pbar__time .ptime { min-width: calc(52 * var(--dp)); color: #fff; font-size: max(14px, calc(17 * var(--dp))); font-weight: 500; }
+.player--modern .pbar__time .ptime--btn { min-height: 32px; text-align: right; color: rgba(255, 255, 255, 0.8); }
+.player--modern .ptl__track { height: calc(7 * var(--dp)); background: rgba(255, 255, 255, 0.24); }
+.player--modern .ptl:is(:hover, :focus-visible) .ptl__track { height: calc(10 * var(--dp)); }
+.player--modern .ptl__thumb { width: calc(18 * var(--dp)); height: calc(18 * var(--dp)); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.player--modern .ptl:is(:hover, :focus-visible) .ptl__thumb { width: calc(22 * var(--dp)); height: calc(22 * var(--dp)); }
+.player--modern .ptl__tip { bottom: calc(100% + 6px); padding: 5px 13px; border-radius: 999px; background: #fff; color: #08080a; font-size: max(13px, calc(16 * var(--dp))); font-weight: 700; }
+/* equal sides keep play in the exact middle, whatever is at either end */
+.pbar__row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-top: calc(6 * var(--dp)); }
+.pbar__side, .pbar__mid { display: flex; align-items: center; }
+.pbar__side { gap: calc(6 * var(--dp)); margin-left: calc(-10 * var(--dp)); }
+.pbar__side--end { justify-content: flex-end; margin: 0 calc(-10 * var(--dp)) 0 0; }
+.pbar__mid { gap: calc(16 * var(--dp)); }
+.player--modern .pbar .ibtn { --tvs-scale: 1.06; flex: none; width: calc(50 * var(--dp)); height: calc(50 * var(--dp)); min-width: 44px; min-height: 44px; box-shadow: none; }
+.player--modern .pbar .ibtn svg { width: calc(27 * var(--dp)); height: calc(27 * var(--dp)); }
+.player--modern .pbar .ibtn:hover { --tvs-bg: rgba(255, 255, 255, 0.16); }
+.player--modern .pbar .ibtn[aria-pressed="true"] { --tvs-bg: #fff; color: #08080a; }
+.player--modern .pbar__mid .ibtn svg { width: calc(32 * var(--dp)); height: calc(32 * var(--dp)); }
+.player--modern .pbar__mid .ibtn:nth-child(2) { width: calc(66 * var(--dp)); height: calc(66 * var(--dp)); --tvs-bg: #fff; color: #08080a; }
+.player--modern .pbar__mid .ibtn:nth-child(2) svg { width: calc(38 * var(--dp)); height: calc(38 * var(--dp)); }
+.player--modern .pvol { gap: calc(6 * var(--dp)); }
+.player--modern .pvol__range { width: calc(96 * var(--dp)); background: linear-gradient(to right, #fff var(--fill, 50%), rgba(255, 255, 255, 0.26) var(--fill, 50%)); }
+
+.pglass { position: absolute; right: calc(12 * var(--dp)); bottom: calc(100% + 14 * var(--dp)); display: flex; flex-direction: column; width: min(calc(384 * var(--dp)), 100%); min-width: 320px; max-height: calc(100vh - 264 * var(--dp)); padding: calc(12 * var(--dp)); border-radius: calc(28 * var(--dp)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; background: rgba(22, 22, 28, 0.84); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 22px 70px rgba(0, 0, 0, 0.5), var(--glass-line); transform-origin: 82% 100%; animation: pglass 220ms var(--ease) both; }
+.pglass[data-nested] { animation-name: pglass-in; }
+@keyframes pglass { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+@keyframes pglass-in { from { opacity: 0.4; transform: translateX(14px); } }
+.pglass__head { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-bottom: 6px; }
+.pglass__head h2 { margin: 0; font-size: max(17px, calc(19 * var(--dp))); font-weight: 700; }
+.pglass__head > h2:first-child { padding-left: calc(16 * var(--dp)); }
+.pglass__row { display: flex; align-items: center; gap: calc(14 * var(--dp)); width: 100%; min-height: max(46px, calc(52 * var(--dp))); padding: 0 calc(16 * var(--dp)); text-align: left; font-size: max(15px, calc(17.5 * var(--dp))); font-weight: 500; --tvs-bg: transparent; --tvs-radius: calc(16 * var(--dp)); --tvs-scale: 1; box-shadow: none !important; }
+@media (max-height: 700px) { .pglass__row { min-height: 42px; } .pglass { max-height: calc(100vh - 230 * var(--dp)); } }
+.pglass__row:hover { --tvs-bg: rgba(255, 255, 255, 0.13); }
+.pglass__row > svg { flex: none; width: calc(23 * var(--dp)); height: calc(23 * var(--dp)); min-width: 20px; min-height: 20px; }
+.pglass__name { flex: 1 0 auto; max-width: 100%; padding: 6px 0; line-height: 1.3; }
+[role="option"] > .pglass__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pglass__value { min-width: 0; color: rgba(255, 255, 255, 0.76); font-size: max(14px, calc(16 * var(--dp))); font-weight: 400; }
+.pglass__row[aria-selected="true"] { --tvs-bg: #fff; color: #08080a; font-weight: 700; }
+.pglass__text { padding: 2px calc(16 * var(--dp)) calc(14 * var(--dp)); }
+.pglass__text p { font-size: max(15px, calc(16.5 * var(--dp))); line-height: 1.5; color: rgba(255, 255, 255, 0.84); }
+.pglass__info { margin: 0; padding: 0 calc(16 * var(--dp)) calc(10 * var(--dp)); font-size: max(14px, calc(16.5 * var(--dp))); }
+.pglass__info > div { display: flex; justify-content: space-between; gap: 18px; padding: calc(9 * var(--dp)) 0; }
+.pglass__info dt { flex: none; color: rgba(255, 255, 255, 0.76); }
+.pglass__info dd { margin: 0; min-width: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+
+.player--modern .ppill { background: rgba(26, 26, 32, 0.8); }
+.player--modern .pnext { right: max(calc(40 * var(--dp)), (100vw - 1364 * var(--dp)) / 2); bottom: calc(222 * var(--dp)); }
+.player--modern .pupnext { right: max(calc(40 * var(--dp)), (100vw - 1364 * var(--dp)) / 2); bottom: calc(222 * var(--dp)); border: 0; border-radius: calc(28 * var(--dp)); padding: calc(20 * var(--dp)) calc(24 * var(--dp)); background: rgba(22, 22, 28, 0.88); box-shadow: 0 22px 70px rgba(0, 0, 0, 0.5), var(--glass-line); }
+.player--modern[data-loading="true"] .pbar { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .pglass { animation: none; } .player--modern .pbar { transform: none !important; } }

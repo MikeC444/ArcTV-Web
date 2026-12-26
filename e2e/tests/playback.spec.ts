@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { newAccount, openSignedIn, shot } from "./helpers";
+import { letShortClipsPlay, newAccount, openSignedIn, shot } from "./helpers";
 
 const video = (page: Page) => page.locator("video.player__video");
 const time = (page: Page) => video(page).evaluate((v: HTMLVideoElement) => v.currentTime);
 
 async function openSources(page: Page, path = "/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1") {
+  await letShortClipsPlay(page);
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
   await expect(page.locator(".source").first()).toBeVisible();
@@ -141,25 +142,48 @@ test.describe("sources and playback", () => {
     await row(page, "Fixture HLS").locator(".source__surface").click();
     await expect.poll(() => time(page), { timeout: 20_000 }).toBeGreaterThan(1);
     await page.mouse.move(200, 200);
-    await page.getByRole("button", { name: "Quality" }).click();
+    await page.getByRole("button", { name: "Player settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("button", { name: /^Quality/ }).click();
     const quality = page.getByRole("dialog", { name: "Quality" });
     await expect(quality.getByRole("option")).toHaveText([/Auto/, /270p/, /180p/]);
     await quality.getByRole("option", { name: /180p/ }).click();
     await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.videoHeight), { timeout: 15_000 }).toBe(180);
+    await expect(settings.getByRole("button", { name: /^Quality/ })).toContainText("180p"); // back in the list, with what was chosen
 
-    await page.mouse.move(210, 210);
-    await page.getByRole("button", { name: "Subtitles" }).click();
+    // the picture is not covered, so the bar works with the menu open: another button changes to its menu
+    await page.getByRole("button", { name: "Subtitles", exact: true }).click();
+    await expect(settings).toHaveCount(0);
     const subs = page.getByRole("dialog", { name: "Subtitles" });
     await expect(subs.getByRole("option")).toHaveText([/Off/, /English/, /Español/]);
     await subs.getByRole("option", { name: /Español/ }).click();
     await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => Array.from(v.textTracks).some((t) => t.mode === "showing" && t.language === "es")), { timeout: 10_000 }).toBe(true);
-
+    // captions are moved above the bar while it shows
+    const captionLine = () => video(page).evaluate((v: HTMLVideoElement) => (Array.from(v.textTracks).find((t) => t.mode === "showing")?.activeCues?.[0] as VTTCue | undefined)?.line);
     await page.mouse.move(220, 220);
+    await expect.poll(captionLine).toBeLessThan(-3);
+
     await page.getByRole("button", { name: "Player settings" }).click();
-    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: /Playback Speed/ }).click();
+    await settings.getByRole("button", { name: /^Playback speed/ }).click();
     await page.getByRole("option", { name: "1.5x" }).click();
     expect(await video(page).evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(1.5);
     await shot(page, "player-menu");
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Player settings" })).toBeFocused();
+  });
+
+  test("Settings → Layout → Original keeps the original player: one line of controls and its own menus", async ({ page }) => {
+    const account = await newAccount("oldplayer");
+    await openSignedIn(page, account);
+    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original")));
+    await openSources(page);
+    await row(page, "Fixture HLS").locator(".source__surface").click();
+    await expect.poll(() => time(page), { timeout: 20_000 }).toBeGreaterThan(1);
+    await page.mouse.move(200, 200);
+    await expect(page.locator(".pbar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Quality" }).click();
+    await expect(page.locator(".pmenu__panel").getByRole("option")).toHaveText([/Auto/, /270p/, /180p/]);
   });
 
   test("unplayable sources explain WHY in plain language — torrent, missing file — and offer a way out", async ({ page }) => {

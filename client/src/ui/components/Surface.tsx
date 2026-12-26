@@ -132,7 +132,8 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(pr
     className: `tvs${className ? ` ${className}` : ""}`,
     style: css,
     "aria-label": ariaLabel,
-    "aria-pressed": ariaPressed,
+    "aria-pressed": role === "option" ? undefined : ariaPressed,
+    "aria-selected": role === "option" ? ariaPressed ?? false : undefined, // what a list's options have in place of "pressed"
     "aria-checked": ariaChecked,
     "aria-current": ariaCurrent,
     role,

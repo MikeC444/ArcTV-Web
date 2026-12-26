@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADDON, newAccount, openSignedIn, shot, type TestAccount } from "./helpers";
+import { ADDON, letShortClipsPlay, newAccount, openSignedIn, shot, type TestAccount } from "./helpers";
 
 /**
  * Sources a browser can't fetch itself: hosts that refuse a browser-style request (hotlink protection) but serve everyone else, and
@@ -17,6 +17,7 @@ async function openFixtureSources(page: Page, account: TestAccount) {
   await account.tv.installAddon(`${ADDON}/relay/manifest.json`, 1);
   await clearLog();
   await openSignedIn(page, account);
+  await letShortClipsPlay(page);
   await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
   await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
 }

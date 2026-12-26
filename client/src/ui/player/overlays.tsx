@@ -8,8 +8,8 @@ import type { EngineTracks, TrackOption } from "./engine";
 
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-/** Closes on Escape; the first control receives focus so keyboard users land inside the panel. */
-function useOverlayLifecycle(onClose: () => void) {
+/** Closes on Escape; the first control (or the first of the comma-separated [preferred] that is there) receives focus so keyboard users land inside the panel. */
+export function useOverlayLifecycle(onClose: () => void, preferred?: string) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -20,12 +20,12 @@ function useOverlayLifecycle(onClose: () => void) {
       }
     };
     window.addEventListener("keydown", onKey, true);
-    const t = window.setTimeout(() => root.current?.querySelector<HTMLElement>("button, [tabindex]")?.focus({ preventScroll: true }), 30);
+    const t = window.setTimeout(() => [...(preferred?.split(",") ?? []), "button, [tabindex]"].map((s) => root.current?.querySelector<HTMLElement>(s)).find(Boolean)?.focus({ preventScroll: true }), 30);
     return () => {
       window.removeEventListener("keydown", onKey, true);
       window.clearTimeout(t);
     };
-  }, [onClose]);
+  }, [onClose, preferred]);
   return root;
 }
 
@@ -141,6 +141,14 @@ export function SettingsPanel({ tracks, speed, autoplayNext, audioHint, onAutopl
 export function AudioInfoPanel({ hint, onClose }: { hint: "single" | "unsupported"; onClose(): void }) {
   return (
     <MenuOverlay title="Audio" onClose={onClose}>
+      <AudioInfoText hint={hint} />
+    </MenuOverlay>
+  );
+}
+
+export function AudioInfoText({ hint }: { hint: "single" | "unsupported" }) {
+  return (
+    <>
       {hint === "single" ? (
         <p className="t-body-md c-text-2" style={{ margin: 0 }}>This source has a single audio track, so there is nothing to switch between. Pick another source on the Sources screen if you want a different language or mix.</p>
       ) : (
@@ -149,7 +157,7 @@ export function AudioInfoPanel({ hint, onClose }: { hint: "single" | "unsupporte
           <p className="t-body-md c-text-2" style={{ margin: "12px 0 0" }}>Audio can be switched here on streaming (HLS or DASH) sources, and on most files in Safari. Otherwise pick another source, or use the Fire TV app.</p>
         </>
       )}
-    </MenuOverlay>
+    </>
   );
 }
 
@@ -163,7 +171,7 @@ export function AdvancedPanel({ skipIntro, onSkipIntro, onSourceInfo, onChangeSo
   );
 }
 
-export function SourceInfoPanel({ stream, tracks, engine, onClose }: { stream: Stream; tracks: EngineTracks; engine: string; onClose: () => void }) {
+export function sourceInfoRows(stream: Stream, tracks: EngineTracks, engine: string): Array<[string, string]> {
   const rows: Array<[string, string]> = [["Provider", stream.providerLabel], ["Resolution", stream.qualityBadge]];
   if (stream.codec) rows.push(["Video codec", stream.codec]);
   if (stream.audioTag) rows.push(["Audio", stream.audioTag]);
@@ -171,6 +179,11 @@ export function SourceInfoPanel({ stream, tracks, engine, onClose }: { stream: S
   rows.push(["Subtitles", tracks.subtitles.length ? `${tracks.subtitles.length} available` : "None"]);
   if (stream.sizeLabel) rows.push(["File size", stream.sizeLabel]);
   rows.push(["Playback engine", engine === "hls" ? "HLS (hls.js)" : engine === "dash" ? "DASH (dash.js)" : "Native HTML5"]);
+  return rows;
+}
+
+export function SourceInfoPanel({ stream, tracks, engine, onClose }: { stream: Stream; tracks: EngineTracks; engine: string; onClose: () => void }) {
+  const rows = sourceInfoRows(stream, tracks, engine);
   return (
     <MenuOverlay title="Source Info" onClose={onClose}>
       <dl className="pinfo">

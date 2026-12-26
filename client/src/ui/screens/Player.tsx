@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { MdArrowBack, MdFastForward, MdForward10, MdFullscreen, MdFullscreenExit, MdGraphicEq, MdHighQuality, MdPause, MdPlayArrow, MdReplay10, MdSettings, MdSkipNext, MdSubtitles, MdSwapHoriz, MdVolumeOff, MdVolumeUp } from "react-icons/md";
 import { useNavigate, useParams } from "react-router-dom";
 import { DEBRID_NAMES, deviceVerdict, getDeviceCaps, parseStreamFacts } from "../../domain/deviceSupport";
@@ -13,6 +13,7 @@ import { formatTimestamp } from "../../lib/format";
 import { isPlaceholderVideo, PLACEHOLDER_MESSAGE } from "../../lib/placeholderVideo";
 import { parseOptionalInt, routes } from "../../lib/routes";
 import { playSound } from "../../lib/sounds";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { useAddons } from "../../state/addons";
 import { useAuth } from "../../state/auth";
 import { useAddonsReady } from "../../state/hooks";
@@ -27,7 +28,9 @@ import { useSettings } from "../../state/settings";
 import { IconButton, ArcButton } from "../components/Buttons";
 import { ArcLogo } from "../components/Logo";
 import { FullScreenError, Spinner } from "../components/States";
+import { useCaptionsAbove } from "../player/captions";
 import { PlayerLoading } from "../player/Loading";
+import { PlayerMenu, type PlayerMenuView } from "../player/PlayerMenu";
 import { PlusEndCard } from "../player/PlusEndCard";
 import { describeAttempt, describeDiagnostics, EVENTS_WORTH_KEEPING, probeSource, snapshotVideo, type TrailEntry } from "../player/diagnostics";
 import { addonTextTracks, createEngine, mediaErrorToPlaybackError, pickDefaultAudio, pickDefaultSubtitle, type EngineTracks, type PlaybackError, type PlayerEngine } from "../player/engine";
@@ -97,7 +100,7 @@ export function PlayerScreen() {
   );
 }
 
-type Overlay = "settings" | "subtitles" | "audio" | "audio-info" | "quality" | "speed" | "advanced" | "info";
+type Overlay = PlayerMenuView;
 const HIDE_AFTER_MS = 4000;
 /** A source that hasn't produced a picture yet: reassure after this long, give up (with a reason) after the second. */
 const SLOW_START_MS = 15_000;
@@ -167,6 +170,8 @@ function Playback({ content, episode, stream, providerId, type, season, episodeN
   const markWatched = useMyList((s) => s.markWatched);
 
   const container = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const modern = useWideLayout();
   const video = useRef<HTMLVideoElement>(null);
   const lastVideo = useRef<HTMLVideoElement | null>(null);
   const engine = useRef<PlayerEngine | null>(null);
@@ -665,6 +670,11 @@ function Playback({ content, episode, stream, providerId, type, season, episodeN
   };
   const pop = useCallback(() => setOverlays((s) => s.slice(0, -1)), []);
   const closeAll = () => setOverlays([]);
+  /** The modern bar's buttons open their menu, change to it from another one, or close it. */
+  const toggleMenu = (o: Overlay) => {
+    setOverlays((s) => (s[0] === o ? [] : [o]));
+    bump();
+  };
   const handleBack = useCallback(() => {
     reportRef.current(false); // save the position before leaving, however little was watched
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -772,7 +782,135 @@ function Playback({ content, episode, stream, providerId, type, season, episodeN
   // no audio choice: either one track, or a plain file in a browser that cannot list its tracks (Chrome, Edge, Firefox; Safari can)
   const audioHint: "single" | "unsupported" = engine.current?.kind === "native" && video.current != null && !("audioTracks" in video.current) ? "unsupported" : "single";
   const loadingScreen = !started && !error;
+  useCaptionsAbove(video, bar, modern && showControls && started);
+
+  // a menu closed from the keyboard hands the focus back to the button that opened it
+  const usingKeys = useRef(false);
+  useEffect(() => {
+    const keys = () => (usingKeys.current = true);
+    const pointer = () => (usingKeys.current = false);
+    window.addEventListener("keydown", keys, true);
+    window.addEventListener("pointerdown", pointer, true);
+    return () => {
+      window.removeEventListener("keydown", keys, true);
+      window.removeEventListener("pointerdown", pointer, true);
+    };
+  }, []);
+  const openedMenu = useRef<Overlay | null>(null);
+  const menu = overlays[0] ?? null;
+  useEffect(() => {
+    const closed = menu ? null : openedMenu.current;
+    openedMenu.current = menu;
+    if (closed && usingKeys.current) bar.current?.querySelector<HTMLElement>(`[data-menu="${closed}"]`)?.focus();
+  }, [menu]);
   const offerNext = !!next && !upNext && !error && !overlay && offerNextEpisode(time.pos, time.dur, true);
+  const selectSubtitles = (id: string | null) => {
+    chooseSubtitle(id);
+    pop();
+  };
+  const selectAudio = (id: string | null) => {
+    if (id) engine.current?.selectAudio(id);
+    setTracks((t) => ({ ...t, audio: t.audio.map((o) => ({ ...o, selected: o.id === id })) }));
+    pop();
+  };
+  const selectQuality = (id: string | null) => {
+    if (id) engine.current?.selectQuality(id);
+    setTracks((t) => ({ ...t, quality: t.quality.map((o) => ({ ...o, selected: o.id === id })) }));
+    pop();
+  };
+
+  // ── the controls, placed differently by the original and the modern player ────
+  const backButton = <IconButton icon={<MdArrowBack />} label="Back" showBackground={false} borderColor="#fff" clickSound="back" onClick={handleBack} />;
+  const playButton = <IconButton icon={playing ? <MdPause /> : <MdPlayArrow />} label={playing ? "Pause" : "Play"} showBackground={false} borderColor="#fff" onClick={toggle} />;
+  const rewindButton = <IconButton icon={<MdReplay10 />} label="Rewind 10 seconds" compact showBackground={false} borderColor="#fff" onClick={() => seekBy(-10)} />;
+  const forwardButton = <IconButton icon={<MdForward10 />} label="Forward 10 seconds" compact showBackground={false} borderColor="#fff" onClick={() => seekBy(10)} />;
+  const elapsed = <span className="ptime t-label-md c-text-2" aria-label="Elapsed">{formatTimestamp(time.pos * 1000)}</span>;
+  const timeline = <Timeline pct={pct} bufPct={bufPct} duration={time.dur} position={time.pos} onSeek={seekTo} />;
+  const totalTime = (
+    <button
+      type="button"
+      className="ptime ptime--btn t-label-md c-text-2"
+      aria-label={showRemaining ? "Time left. Press to show the total length" : "Total length. Press to show the time left"}
+      title={showRemaining ? "Time left (click for total length)" : "Total length (click for time left)"}
+      onClick={() => {
+        setShowRemaining(!showRemaining);
+        writePlayerPrefs({ showRemaining: !showRemaining });
+        bump();
+      }}
+    >
+      {showRemaining ? `\u2212${formatTimestamp(Math.max(0, time.dur - time.pos) * 1000)}` : formatTimestamp(time.dur * 1000)}
+    </button>
+  );
+  const volumeControl = (
+    <div className="pvol">
+      <IconButton icon={muted || volume === 0 ? <MdVolumeOff /> : <MdVolumeUp />} label={muted ? "Unmute" : "Mute"} compact showBackground={false} borderColor="#fff" onClick={() => { const v = video.current; if (v) v.muted = !v.muted; bump(); }} />
+      <input className="range pvol__range" type="range" min={0} max={100} value={Math.round((muted ? 0 : volume) * 100)} style={{ ["--fill" as string]: `${Math.round((muted ? 0 : volume) * 100)}%` }} onChange={(e) => setVolumeTo(Number(e.target.value) / 100)} aria-label="Volume" />
+    </div>
+  );
+  const nextButton = next ? <IconButton icon={<MdSkipNext />} label={`Next episode: S${next.season} E${next.episode}`} compact showBackground={false} borderColor="#fff" onClick={() => onNextEpisode(next)} /> : null;
+  const fullscreenButton = <IconButton icon={fullscreen ? <MdFullscreenExit /> : <MdFullscreen />} label={fullscreen ? "Exit full screen" : "Full screen"} compact showBackground={false} borderColor="#fff" onClick={toggleFullscreen} />;
+  const subtitle = [content.year, content.ageRating, episode && content.seasons.length ? `${content.seasons.length} Season${content.seasons.length === 1 ? "" : "s"}` : content.runtimeMinutes ? `${Math.floor(content.runtimeMinutes / 60)}h ${content.runtimeMinutes % 60}m` : null].filter(Boolean).join("  •  ");
+  const episodeLine = episode ? `S${episode.seasonNumber} E${episode.episodeNumber} • ${episode.title}` : null;
+  const menuButton = (menu: "subtitles" | "settings", label: string, icon: ReactNode) => (
+    <IconButton icon={icon} label={label} compact showBackground={false} borderColor="#fff" ariaPressed={overlays[0] === menu} dataAttrs={{ menu }} onClick={() => toggleMenu(menu)} />
+  );
+  /** One floating glass bar, with play in the middle and the menus opening above it (Settings → Layout → Modern). */
+  const modernControls = (
+    <>
+      <div className="ptop">
+        {backButton}
+        <div className="ptop__title">
+          <div className="ptop__name ellipsis">{content.title}</div>
+          {episodeLine || subtitle ? <div className="ptop__sub ellipsis">{episodeLine ?? subtitle}</div> : null}
+        </div>
+      </div>
+      <div className="pbottom pdock">
+        <div ref={bar} className="pbar">
+          <div className="pbar__time">
+            {elapsed}
+            {timeline}
+            {totalTime}
+          </div>
+          <div className="pbar__row">
+            <div className="pbar__side">{volumeControl}</div>
+            <div className="pbar__mid">
+              {rewindButton}
+              {playButton}
+              {forwardButton}
+            </div>
+            <div className="pbar__side pbar__side--end">
+              {nextButton}
+              {tracks.subtitles.length > 0 ? menuButton("subtitles", "Subtitles", <MdSubtitles />) : null}
+              {menuButton("settings", "Player settings", <MdSettings />)}
+              {fullscreenButton}
+            </div>
+          </div>
+        </div>
+        {overlay ? (
+          <PlayerMenu
+            view={overlay}
+            nested={overlays.length > 1}
+            tracks={tracks}
+            stream={stream}
+            engine={engine.current?.kind ?? "native"}
+            speed={speed}
+            audioHint={audioHint}
+            autoplayNext={episode ? prefs.autoplayNextEpisode : null}
+            skipIntro={prefs.skipIntroEnabled}
+            onAutoplayNext={(v) => setPlayer({ autoplayNextEpisode: v })}
+            onSkipIntro={(v) => setPlayer({ skipIntroEnabled: v })}
+            onSubtitles={selectSubtitles}
+            onAudio={selectAudio}
+            onQuality={selectQuality}
+            onSpeed={changeSpeed}
+            onChangeSource={onChangeSource}
+            onOpen={push}
+            onClose={pop}
+          />
+        ) : null}
+      </div>
+    </>
+  );
   const slowNote =
     slowStart && !error && (video.current?.readyState ?? 0) === 0 ? (
       <div className="player__slow player__slow--inline" role="status">
@@ -781,10 +919,9 @@ function Playback({ content, episode, stream, providerId, type, season, episodeN
         <ArcButton text="Choose a Different Source" icon={<MdSwapHoriz />} compact borderColor="#fff" onClick={onChangeSource} />
       </div>
     ) : null;
-  const subtitle = [content.year, content.ageRating, episode && content.seasons.length ? `${content.seasons.length} Season${content.seasons.length === 1 ? "" : "s"}` : content.runtimeMinutes ? `${Math.floor(content.runtimeMinutes / 60)}h ${content.runtimeMinutes % 60}m` : null].filter(Boolean).join("  •  ");
 
   return (
-    <main ref={container} id="main" className="player" data-spatial="off" data-hidden={!showControls && playing} data-loading={loadingScreen} onPointerMove={(e) => e.pointerType !== "touch" && bump()}>
+    <main ref={container} id="main" className={modern ? "player player--modern" : "player"} data-spatial="off" data-hidden={!showControls && playing} data-loading={loadingScreen} onPointerMove={(e) => e.pointerType !== "touch" && bump()}>
       <video ref={video} className="player__video" playsInline crossOrigin={undefined} onClick={onSurfaceClick} onDoubleClick={() => !coarse && toggleFullscreen()} aria-label={`${content.title} video`} />
 
       {loadingScreen ? (
@@ -802,56 +939,49 @@ function Playback({ content, episode, stream, providerId, type, season, episodeN
 
       <div className="pctl" data-visible={showControls} {...(showControls ? {} : { inert: "" as unknown as boolean })}>
         <div className="pctl__scrim" />
-        <div className="ptop">
-          <IconButton icon={<MdArrowBack />} label="Back" showBackground={false} borderColor="#fff" clickSound="back" onClick={handleBack} />
-          <div className="ptop__title">
-            <div className="t-title-lg ellipsis">{content.title}</div>
-            {subtitle ? <div className="t-label-md c-text-2 ellipsis">{subtitle}</div> : null}
-            {episode ? <div className="t-label-md c-text-2 ellipsis" style={{ fontWeight: 700 }}>{`S${episode.seasonNumber} E${episode.episodeNumber} • ${episode.title}`}</div> : null}
-          </div>
-          <ArcLogo size={16} />
-        </div>
+        {modern ? modernControls : (
+          <>
+            <div className="ptop">
+              {backButton}
+              <div className="ptop__title">
+                <div className="t-title-lg ellipsis">{content.title}</div>
+                {subtitle ? <div className="t-label-md c-text-2 ellipsis">{subtitle}</div> : null}
+                {episode ? <div className="t-label-md c-text-2 ellipsis" style={{ fontWeight: 700 }}>{`S${episode.seasonNumber} E${episode.episodeNumber} • ${episode.title}`}</div> : null}
+              </div>
+              <ArcLogo size={16} />
+            </div>
 
-        <div className="pbottom">
-          <IconButton icon={playing ? <MdPause /> : <MdPlayArrow />} label={playing ? "Pause" : "Play"} showBackground={false} borderColor="#fff" onClick={toggle} />
-          <IconButton icon={<MdReplay10 />} label="Rewind 10 seconds" compact showBackground={false} borderColor="#fff" onClick={() => seekBy(-10)} />
-          <IconButton icon={<MdForward10 />} label="Forward 10 seconds" compact showBackground={false} borderColor="#fff" onClick={() => seekBy(10)} />
-          <span className="ptime t-label-md c-text-2" aria-label="Elapsed">{formatTimestamp(time.pos * 1000)}</span>
-          <Timeline pct={pct} bufPct={bufPct} duration={time.dur} position={time.pos} onSeek={seekTo} />
-          <button
-            type="button"
-            className="ptime ptime--btn t-label-md c-text-2"
-            aria-label={showRemaining ? "Time left. Press to show the total length" : "Total length. Press to show the time left"}
-            title={showRemaining ? "Time left (click for total length)" : "Total length (click for time left)"}
-            onClick={() => {
-              setShowRemaining(!showRemaining);
-              writePlayerPrefs({ showRemaining: !showRemaining });
-              bump();
-            }}
-          >
-            {showRemaining ? `\u2212${formatTimestamp(Math.max(0, time.dur - time.pos) * 1000)}` : formatTimestamp(time.dur * 1000)}
-          </button>
-          <div className="pvol">
-            <IconButton icon={muted || volume === 0 ? <MdVolumeOff /> : <MdVolumeUp />} label={muted ? "Unmute" : "Mute"} compact showBackground={false} borderColor="#fff" onClick={() => { const v = video.current; if (v) v.muted = !v.muted; bump(); }} />
-            <input className="range pvol__range" type="range" min={0} max={100} value={Math.round((muted ? 0 : volume) * 100)} style={{ ["--fill" as string]: `${Math.round((muted ? 0 : volume) * 100)}%` }} onChange={(e) => setVolumeTo(Number(e.target.value) / 100)} aria-label="Volume" />
-          </div>
-          {tracks.subtitles.length > 0 ? <IconButton icon={<MdSubtitles />} label="Subtitles" compact showBackground={false} borderColor="#fff" onClick={() => push("subtitles")} /> : null}
-          {tracks.audio.length > 1 ? <IconButton icon={<MdGraphicEq />} label="Audio" compact showBackground={false} borderColor="#fff" onClick={() => push("audio")} /> : null}
-          {tracks.quality.length > 1 ? <IconButton icon={<MdHighQuality />} label="Quality" compact showBackground={false} borderColor="#fff" onClick={() => push("quality")} /> : null}
-          <IconButton icon={<MdSettings />} label="Player settings" compact showBackground={false} borderColor="#fff" onClick={() => push("settings")} />
-          {next ? <IconButton icon={<MdSkipNext />} label={`Next episode: S${next.season} E${next.episode}`} compact showBackground={false} borderColor="#fff" onClick={() => onNextEpisode(next)} /> : null}
-          <IconButton icon={fullscreen ? <MdFullscreenExit /> : <MdFullscreen />} label={fullscreen ? "Exit full screen" : "Full screen"} compact showBackground={false} borderColor="#fff" onClick={toggleFullscreen} />
-        </div>
+            <div className="pbottom">
+              {playButton}
+              {rewindButton}
+              {forwardButton}
+              {elapsed}
+              {timeline}
+              {totalTime}
+              {volumeControl}
+              {tracks.subtitles.length > 0 ? <IconButton icon={<MdSubtitles />} label="Subtitles" compact showBackground={false} borderColor="#fff" onClick={() => push("subtitles")} /> : null}
+              {tracks.audio.length > 1 ? <IconButton icon={<MdGraphicEq />} label="Audio" compact showBackground={false} borderColor="#fff" onClick={() => push("audio")} /> : null}
+              {tracks.quality.length > 1 ? <IconButton icon={<MdHighQuality />} label="Quality" compact showBackground={false} borderColor="#fff" onClick={() => push("quality")} /> : null}
+              <IconButton icon={<MdSettings />} label="Player settings" compact showBackground={false} borderColor="#fff" onClick={() => push("settings")} />
+              {nextButton}
+              {fullscreenButton}
+            </div>
+          </>
+        )}
       </div>
 
-      {overlay === "settings" ? <SettingsPanel tracks={tracks} audioHint={audioHint} speed={speed} autoplayNext={prefs.autoplayNextEpisode} onAutoplayChange={(v) => setPlayer({ autoplayNextEpisode: v })} onOpen={push} onClose={pop} /> : null}
-      {overlay === "advanced" ? <AdvancedPanel skipIntro={prefs.skipIntroEnabled} onSkipIntro={(v) => setPlayer({ skipIntroEnabled: v })} onSourceInfo={() => push("info")} onChangeSource={onChangeSource} onClose={pop} /> : null}
-      {overlay === "info" ? <SourceInfoPanel stream={stream} tracks={tracks} engine={engine.current?.kind ?? "native"} onClose={pop} /> : null}
-      {overlay === "subtitles" ? <TrackMenu title="Subtitles" options={tracks.subtitles} offLabel="Off" onClose={pop} onSelect={(id) => { chooseSubtitle(id); pop(); }} /> : null}
-      {overlay === "audio" ? <TrackMenu title="Audio" options={tracks.audio} onClose={pop} onSelect={(id) => { if (id) engine.current?.selectAudio(id); setTracks((t) => ({ ...t, audio: t.audio.map((o) => ({ ...o, selected: o.id === id })) })); pop(); }} /> : null}
-      {overlay === "quality" ? <TrackMenu title="Quality" options={tracks.quality} onClose={pop} onSelect={(id) => { if (id) engine.current?.selectQuality(id); setTracks((t) => ({ ...t, quality: t.quality.map((o) => ({ ...o, selected: o.id === id })) })); pop(); }} /> : null}
-      {overlay === "audio-info" ? <AudioInfoPanel hint={audioHint} onClose={pop} /> : null}
-      {overlay === "speed" ? <SpeedMenu speed={speed} onSelect={changeSpeed} onClose={pop} /> : null}
+      {modern ? null : (
+        <>
+          {overlay === "settings" ? <SettingsPanel tracks={tracks} audioHint={audioHint} speed={speed} autoplayNext={prefs.autoplayNextEpisode} onAutoplayChange={(v) => setPlayer({ autoplayNextEpisode: v })} onOpen={push} onClose={pop} /> : null}
+          {overlay === "advanced" ? <AdvancedPanel skipIntro={prefs.skipIntroEnabled} onSkipIntro={(v) => setPlayer({ skipIntroEnabled: v })} onSourceInfo={() => push("info")} onChangeSource={onChangeSource} onClose={pop} /> : null}
+          {overlay === "info" ? <SourceInfoPanel stream={stream} tracks={tracks} engine={engine.current?.kind ?? "native"} onClose={pop} /> : null}
+          {overlay === "subtitles" ? <TrackMenu title="Subtitles" options={tracks.subtitles} offLabel="Off" onClose={pop} onSelect={selectSubtitles} /> : null}
+          {overlay === "audio" ? <TrackMenu title="Audio" options={tracks.audio} onClose={pop} onSelect={selectAudio} /> : null}
+          {overlay === "quality" ? <TrackMenu title="Quality" options={tracks.quality} onClose={pop} onSelect={selectQuality} /> : null}
+          {overlay === "audio-info" ? <AudioInfoPanel hint={audioHint} onClose={pop} /> : null}
+          {overlay === "speed" ? <SpeedMenu speed={speed} onSelect={changeSpeed} onClose={pop} /> : null}
+        </>
+      )}
 
       {offerNext && next ? (
         <div className="pnext">
