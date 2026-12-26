@@ -76,7 +76,6 @@ export const routes = {
     `/player/${enc(providerId)}/${type}/${enc(id)}/${season ?? -1}/${episode ?? -1}/${enc(streamId)}`,
   profiles: "/profiles",
   auth: "/auth",
-  authMethod: (intent: "login" | "register") => `/auth/method/${intent}`,
   authPassword: (intent: "login" | "register") => `/auth/password/${intent}`,
   authQr: (intent: "login" | "register") => `/auth/qr/${intent}`,
   /** Change the signed-in account's password (Settings → Account opens it in a new tab). */

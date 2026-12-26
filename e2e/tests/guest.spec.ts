@@ -45,13 +45,9 @@ test.describe("browsing without an account", () => {
     await page.locator(".hero").hover(); // opens the card's buttons
     await page.getByRole("button", { name: "Play" }).first().click();
     await expect(page).toHaveURL(/\/auth$/);
-    await expect(page.getByRole("button", { name: "Log In" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Log In" }).click();
-    await page.getByRole("button", { name: "Use Email & Password" }).click();
     await page.getByPlaceholder("Email").fill(account.email);
     await page.getByPlaceholder("Password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page).toHaveURL(/\/sources\//);
   });
 

@@ -37,7 +37,7 @@ test.describe("responsive layouts", () => {
   });
 
   test("welcome and sign-in screens fit too", async ({ page }, info) => {
-    for (const [name, path] of [["welcome", "/auth"], ["auth-method", "/auth/method/login"], ["auth-password", "/auth/password/login"]] as const) {
+    for (const [name, path] of [["welcome", "/auth"], ["auth-sign-up", "/auth/password/register"], ["auth-qr", "/auth/qr/login"]] as const) {
       await page.goto(path);
       await expect(page.getByRole("button").first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
