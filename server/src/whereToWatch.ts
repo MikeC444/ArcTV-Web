@@ -3,6 +3,7 @@
  * ("stranger things netflix"): the browser sends the titles it found and the names the service goes by, and gets back, for each title,
  * whether it is on it in the viewer's country, only in others, or not at all. What a title is on is kept for a day.
  */
+import { createMemory, createQueue } from "./lookups.js";
 import { createTmdb, type TitleType } from "./tmdb.js";
 
 export type OnService = "here" | "elsewhere" | "no";
@@ -19,27 +20,16 @@ export const MAX_TITLES = 30;
 /** Names of the services a title streams on (included with a subscription, free or with adverts; not to rent or buy), by country. */
 type Services = Record<string, string[]>;
 
-const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f']/g, "").toLowerCase().replace(/\+/g, " plus ").replace(/[^a-z0-9]+/g, " ").trim();
+export const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f']/g, "").toLowerCase().replace(/\+/g, " plus ").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Whether a provider is one of these services, by its (plain) name: "netflix" also means "Netflix basic with Ads". */
+export const isCalled = (provider: string, names: readonly string[]): boolean => names.some((name) => provider === name || provider.startsWith(`${name} `));
 
 export function createWhereToWatch(key: string | undefined, fetchImpl: typeof fetch = fetch) {
   const tmdb = createTmdb(key, fetchImpl);
-  const cache = new Map<string, { at: number; value: Services }>();
-  const pending = new Map<string, Promise<Services>>();
-  let running = 0;
-  const waiting: Array<() => void> = [];
-
-  /** However many people search at once, only a few titles are looked up at a time, to stay inside TMDB's limit. */
-  async function inTurn<T>(job: () => Promise<T>): Promise<T> {
-    if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
-    else running++;
-    try {
-      return await job();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else running--;
-    }
-  }
+  const remember = createMemory<Services>(TTL_MS, MAX_ENTRIES);
+  // however many people search at once, only a few titles are looked up at a time, to stay inside TMDB's limit
+  const inTurn = createQueue(AT_ONCE);
 
   async function lookup({ id, type }: Title): Promise<Services> {
     const found = await tmdb.find(id, type);
@@ -52,30 +42,14 @@ export function createWhereToWatch(key: string | undefined, fetchImpl: typeof fe
     );
   }
 
-  function services(title: Title): Promise<Services> {
-    const cacheKey = `${title.type}:${title.id}`;
-    const hit = cache.get(cacheKey);
-    if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit.value);
-    let run = pending.get(cacheKey);
-    if (!run) {
-      run = inTurn(() => lookup(title))
-        .then((value) => {
-          if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
-          cache.set(cacheKey, { at: Date.now(), value });
-          return value;
-        })
-        .finally(() => pending.delete(cacheKey));
-      pending.set(cacheKey, run);
-    }
-    return run;
-  }
+  const services = (title: Title): Promise<Services> => remember(`${title.type}:${title.id}`, () => inTurn(() => lookup(title)));
 
   return {
     enabled: tmdb.enabled,
     /** `names`: what the service is called; "netflix" also means "Netflix basic with Ads". A title whose lookup failed is left out of the answer. */
     async check(titles: Title[], names: string[], region: string): Promise<Record<string, OnService>> {
       const wanted = names.map(plain).filter(Boolean);
-      const has = (list: string[] | undefined) => (list ?? []).some((provider) => wanted.some((name) => provider === name || provider.startsWith(`${name} `)));
+      const has = (list: string[] | undefined) => (list ?? []).some((provider) => isCalled(provider, wanted));
       const answers = await Promise.allSettled(titles.map(services));
       return Object.fromEntries(
         answers.flatMap((answer, i) => {

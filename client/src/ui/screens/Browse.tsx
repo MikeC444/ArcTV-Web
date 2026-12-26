@@ -7,6 +7,8 @@ import type { Content, ContentType } from "../../domain/types";
 import { distinctBy, interleave, shuffled } from "../../lib/format";
 import { routes } from "../../lib/routes";
 import { streamingServiceById } from "../../domain/streamingServices";
+import { groupHeading } from "../../domain/serviceFeatures";
+import { useGroupPager } from "../../state/serviceGroups";
 import { useWideLayout } from "../../lib/useWideLayout";
 import { useAddonsReady, useHasAnime, useStreamingServices, useWatchedIds, withWatched } from "../../state/hooks";
 import { withoutBlocked } from "../../domain/blockedGenres";
@@ -22,6 +24,7 @@ import { HomeGlow } from "../components/HomeGlow";
 import { PosterWall, PosterWallSkeleton } from "../components/PosterWall";
 import { ScrollRow } from "../components/ScrollRow";
 import { BRAND, LOGOS } from "../components/serviceBrand";
+import { ServiceFeature } from "../components/ServiceFeature";
 import { ServiceRows } from "../components/ServiceRows";
 import { SlideTabs } from "../components/SlideTabs";
 import { TopTenRow } from "../components/TopTenRow";
@@ -395,12 +398,27 @@ const KINDS: Array<{ id: "" | ContentType; label: string }> = [
   { id: "TV_SHOW", label: "TV Shows" },
 ];
 
-/** A streaming service's page on anything wider than a phone: its logo in its own light, All / Movies / TV Shows and the sort, Netflix's Top 10, and a wall of posters. */
-function ServiceWall({ service, name, pager, topTen, onTopTen }: { service: string; name: string; pager: Pager; topTen: ReadonlySet<string> | null; onTopTen: (ids: ReadonlySet<string> | null) => void }) {
+/** A streaming service's page on anything wider than a phone: its logo in its own light, All / Movies / TV Shows and the sort, the row only it has (Netflix's Top 10, Disney+'s brands…), and a wall of posters. */
+function ServiceWall({ service, name, pager: everything, topTen, onTopTen }: { service: string; name: string; pager: Pager; topTen: ReadonlySet<string> | null; onTopTen: (ids: ReadonlySet<string> | null) => void }) {
   const watched = useWatchedIds();
   const blocked = useBlockedSet();
-  const [params, setParams] = useSearchParams(); // the kind is in the address, so Back from a title returns to it
+  const [params, setParams] = useSearchParams(); // the kind and the chosen group are in the address, so Back from a title returns to them
   const kind = KINDS.find((k) => k.id !== "" && k.id === params.get("type"))?.id ?? "";
+  const change = (key: "type" | "group", value: string | null) =>
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  const asked = params.get("group");
+  const chosen = groupHeading(service, name, asked);
+  const providerId = useProviders((s) => s.providers.find((p) => p.streamingServices?.().includes(service))?.id ?? null);
+  const groupPager = useGroupPager(service, chosen ? asked : null, providerId);
+  const pager: Pager = chosen ? groupPager : everything;
   const [sort, setSort] = useState<SortMode>("FEATURED");
   useEffect(() => {
     document.title = `${name} · Arc TV`;
@@ -423,20 +441,22 @@ function ServiceWall({ service, name, pager, topTen, onTopTen }: { service: stri
       <BackButton fallback={routes.home} className="svcpage__back" />
       <h1 className="svcpage__logo">{logo ? <img src={logo} alt={name} data-logo={brand?.onDark} draggable={false} /> : name}</h1>
       <div className="wallpage__head" data-spatial-line="true">
-        <SlideTabs label="Show" options={KINDS} value={kind} onChange={(k) => setParams(k ? { type: k } : {}, { replace: true })} className="stabs--sort" primary />
+        <SlideTabs label="Show" options={KINDS} value={kind} onChange={(k) => change("type", k)} className="stabs--sort" primary />
         <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />
       </div>
       {ranked ? <TopTenRow service={service} onTitles={onTopTen} /> : null}
-      <h2 className="svcpage__title">{kind === "MOVIE" ? "Movies" : kind === "TV_SHOW" ? "TV shows" : "Everything"} on {name}</h2>
+      <ServiceFeature service={service} kind={kind} providerId={providerId} group={chosen ? asked : null} onGroup={(g) => change("group", g)} />
+      <h2 className="svcpage__title" aria-live="polite">{chosen ?? `${kind === "MOVIE" ? "Movies" : kind === "TV_SHOW" ? "TV shows" : "Everything"} on ${name}`}</h2>
       {waiting ? (
         <PosterWallSkeleton />
       ) : pager.status === "error" ? (
-        <FullScreenError message="Couldn't reach your installed addons. Check your connection and try again." onRetry={pager.retry} />
+        <FullScreenError message={chosen ? "Couldn't load these titles. Check your connection and try again." : "Couldn't reach your installed addons. Check your connection and try again."} onRetry={pager.retry} />
       ) : items.length === 0 && (!hasMore || total === 0) ? (
-        <p className="page__empty">{`Your addons didn't return any ${name} ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} right now.`}</p>
+        <p className="page__empty">{chosen ? `No ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} here right now.` : `Your addons didn't return any ${name} ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} right now.`}</p>
       ) : (
-        <PosterWall key={`${kind}|${sort}`} items={items} onLoadMore={hasMore ? onLoadMore : undefined} more={hasMore} />
+        <PosterWall key={`${chosen}|${kind}|${sort}`} items={items} onLoadMore={hasMore ? onLoadMore : undefined} more={hasMore} />
       )}
+      {chosen && !hasMore ? <p className="svcpage__credit">Where to watch: JustWatch, through TMDB.</p> : null}
     </div>
   );
 }
