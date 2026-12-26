@@ -16,6 +16,7 @@ import { useAccountAction, useSavedIds } from "../../state/hooks";
 import { useMyList } from "../../state/myList";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { ArcButton, IconButton } from "../components/Buttons";
+import { AddedIcon, AddIcon, InfoIcon, PlayIcon, TrailerIcon } from "../components/HeroIcons";
 import { LazyRow } from "../components/LazyRow";
 import { HomeGlow } from "../components/HomeGlow";
 import { StreamingTiles } from "../components/StreamingTiles";
@@ -94,6 +95,10 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
       stashDetailPreview(item);
       navigate(routes.detail(providerId, item.type, item.id, item.title));
     };
+    const play = () => providerId && navigate(routes.sources(providerId, item.type, item.id));
+    const playTrailer = () => openTrailer(trailer.kind === "found" ? trailer.value : null);
+    const noTrailer = isCurrent && signedIn && trailer.kind !== "found";
+    const trailerNote = isCurrent && signedIn && trailer.kind === "notFound" ? "No trailer found for this title" : undefined;
     // the slide on its way out is only a picture: hidden from assistive tech and not interactive
     const passive = isCurrent ? {} : ({ "aria-hidden": true, inert: "" } as Record<string, unknown>);
     return (
@@ -122,34 +127,42 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
             <div className="hero__moreclip">
               <div className="hero__morepad">
                 {item.description ? <p className="hero__desc hero-shadow clamp-3">{item.description}</p> : null}
-                <div className="hero__actions">
-                  <ArcButton text="Play" icon={<MdPlayArrow />} variant="light" dataAttrs={isCurrent ? { autofocus: true } : undefined} onClick={() => providerId && navigate(routes.sources(providerId, item.type, item.id))} />
-                  <ArcButton text="More Info" icon={null} className="hero__moreinfo" onClick={openDetail} />
-                  <ArcButton
-                    text="Trailer"
-                    icon={<MdTheaters />}
-                    className="hero__trailer"
-                    disabled={isCurrent && signedIn && trailer.kind !== "found"}
-                    title={isCurrent && signedIn && trailer.kind === "notFound" ? "No trailer found for this title" : undefined}
-                    onClick={() => openTrailer(trailer.kind === "found" ? trailer.value : null)}
-                  />
-                  <span className="hero__act" data-act="list">
-                    <IconButton icon={isSaved ? <MdCheck /> : <MdAdd />} label={isSaved ? "Remove from My List" : "Add to My List"} onClick={() => toggle(item)} />
-                    <span className="hero__actlabel" aria-hidden="true">
-                      My List
-                    </span>
-                  </span>
-                  <span className="hero__act" data-act="info">
-                    <IconButton
-                      icon={<MdInfo />}
-                      label="More Info"
-                      onClick={openDetail}
+                {modern ? (
+                  <div className="hero__actions">
+                    <ArcButton text="Play" icon={<PlayIcon />} variant="light" className="hero__play" dataAttrs={isCurrent ? { autofocus: true } : undefined} onClick={play} />
+                    <ArcButton text="More Info" icon={<InfoIcon />} className="hround" onClick={openDetail} />
+                    <ArcButton text="Trailer" icon={<TrailerIcon />} className="hround" disabled={noTrailer} title={trailerNote} onClick={playTrailer} />
+                    <ArcButton text="My List" icon={isSaved ? <AddedIcon /> : <AddIcon />} className="hround" ariaLabel={isSaved ? "Remove from My List" : "Add to My List"} onClick={() => toggle(item)} />
+                  </div>
+                ) : (
+                  <div className="hero__actions">
+                    <ArcButton text="Play" icon={<MdPlayArrow />} variant="light" dataAttrs={isCurrent ? { autofocus: true } : undefined} onClick={play} />
+                    <ArcButton
+                      text="Trailer"
+                      icon={<MdTheaters />}
+                      className="hero__trailer"
+                      disabled={noTrailer}
+                      title={trailerNote}
+                      onClick={playTrailer}
                     />
-                    <span className="hero__actlabel" aria-hidden="true">
-                      Info
+                    <span className="hero__act" data-act="list">
+                      <IconButton icon={isSaved ? <MdCheck /> : <MdAdd />} label={isSaved ? "Remove from My List" : "Add to My List"} onClick={() => toggle(item)} />
+                      <span className="hero__actlabel" aria-hidden="true">
+                        My List
+                      </span>
                     </span>
-                  </span>
-                </div>
+                    <span className="hero__act" data-act="info">
+                      <IconButton
+                        icon={<MdInfo />}
+                        label="More Info"
+                        onClick={openDetail}
+                      />
+                      <span className="hero__actlabel" aria-hidden="true">
+                        Info
+                      </span>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
