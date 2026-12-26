@@ -1444,7 +1444,12 @@
 
 /* ── A streaming service's page in the modern layout (ServiceWall in Browse.tsx): its logo in its own light over Movies' wall of posters ── */
 @media (min-width: 721px) {
-  .svcpage__light.svcpage__light { position: absolute; inset: 0 0 auto; height: 100vh; background: radial-gradient(70% 62% at 50% -6%, rgba(var(--svc-light, 120, 120, 150), 0.34), rgba(var(--svc-light, 120, 120, 150), 0.1) 55%, transparent 80%); pointer-events: none; }
+  /* the service's own light: around its logo, and (::before) at the sides and foot of the screen, which makes way for the colours of a picture pointed at */
+  .svcpage__light.svcpage__light, .svcpage__light::before { position: fixed; inset: 0; pointer-events: none; }
+  .svcpage__light { background: radial-gradient(70% 62% at 50% -6%, rgba(var(--svc-light, 120, 120, 150), 0.34), rgba(var(--svc-light, 120, 120, 150), 0.1) 55%, transparent 80%); transition: opacity 2200ms cubic-bezier(0.45, 0, 0.55, 1); }
+  .svcpage__light::before { content: ""; background: radial-gradient(46% 78% at -4% 58%, rgba(var(--svc-light, 120, 120, 150), 0.32), transparent), radial-gradient(46% 78% at 104% 52%, rgba(var(--svc-light, 120, 120, 150), 0.28), transparent), radial-gradient(80% 46% at 50% 108%, rgba(var(--svc-light, 120, 120, 150), 0.24), transparent); }
+  .svcpage__light[data-lit="true"] { opacity: 0.25; }
+  @media (prefers-reduced-motion: reduce) { .svcpage__light { transition: none; } }
   .svcpage__back.ibtn { position: absolute; z-index: 2; left: var(--pad-x); top: calc(var(--nav-h) + 26 * var(--dp)); width: calc(52 * var(--dp)); height: calc(52 * var(--dp)); --tvs-bg: rgba(255, 255, 255, 0.13); --tvs-border: #fff; }
   .svcpage__logo { display: grid; place-items: center; height: calc(108 * var(--dp)); margin: calc(8 * var(--dp)) calc(var(--pad-x) + 70 * var(--dp)) calc(28 * var(--dp)); font-size: calc(58 * var(--dp)); line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; text-align: center; }
   .svcpage__logo img { width: auto; height: auto; max-width: min(calc(370 * var(--dp)), 100%); max-height: calc(108 * var(--dp)); object-fit: contain; filter: drop-shadow(0 calc(8 * var(--dp)) calc(30 * var(--dp)) rgba(0, 0, 0, 0.45)); user-select: none; }
@@ -1470,7 +1475,7 @@
   .svcf { --gap: calc(16 * var(--dp)); padding-top: calc(4 * var(--dp)); }
   .svcf__head { display: flex; align-items: baseline; gap: calc(20 * var(--dp)); padding-right: var(--pad-x); }
   .svcf .svcpage__title { padding-right: 0; padding-bottom: calc(14 * var(--dp)); }
-  .svcf__all, .svcf__source { color: rgba(255, 255, 255, 0.78); font-size: max(calc(16 * var(--dp)), 13px); font-weight: 600; }
+  .svcf__all, .svcf__source { color: rgba(255, 255, 255, 0.8); font-size: max(calc(16 * var(--dp)), 13px); font-weight: 600; }
   .svcf__all { padding: calc(4 * var(--dp)) calc(12 * var(--dp)); border-radius: 999px; background: rgba(255, 255, 255, 0.12); cursor: pointer; min-height: 28px; }
   .svcf__source { margin-left: auto; font-weight: 500; font-size: max(calc(14 * var(--dp)), 12px); text-decoration: none; }
   .svcf :is(.svcf__all, .svcf__source, .svcf__days button, .svcf__list button):focus-visible { outline: calc(3 * var(--dp)) solid #fff; outline-offset: 2px; }
@@ -1593,7 +1598,7 @@
   .svcf__count > span { display: block; margin: calc(6 * var(--dp)) 0 calc(10 * var(--dp)); font-size: max(calc(19 * var(--dp)), 13px); font-weight: 700; }
   .svcf__count small { font-size: max(calc(17 * var(--dp)), 12px); color: rgba(255, 255, 255, 0.78); }
 
-  .svcpage__credit { margin: 0; padding: 0 var(--pad-x) calc(40 * var(--dp)); color: rgba(255, 255, 255, 0.66); font-size: max(calc(14 * var(--dp)), 12px); }
+  .svcpage__credit { margin: 0; padding: 0 var(--pad-x) calc(40 * var(--dp)); color: rgba(255, 255, 255, 0.8); font-size: max(calc(14 * var(--dp)), 12px); }
 }
 @media (min-width: 721px) and (hover: hover) {
   .svcf .svcf__tile.tvs:hover:not(#a) { z-index: 3; transform: scale(1.025); box-shadow: 0 calc(16 * var(--dp)) calc(38 * var(--dp)) rgba(0, 0, 0, 0.7); }

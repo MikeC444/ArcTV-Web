@@ -16,24 +16,14 @@ const REST_MS = 180;
 /** And before the page starts to take on its colours: only once the mouse has settled and the page is not being scrolled, or the background would flicker through every title on the way. */
 const SETTLE_MS = 600;
 
-/**
- * Movies, TV Shows and My List on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
- * and facts at its foot (all in the CSS): it covers none of the others and none of them moves. `onSettle` tells which one has been pointed at for a while.
- */
-export function PosterWall({ items, onLoadMore, onSettle, more = false }: { items: Content[]; onLoadMore?: () => void; onSettle?: (content: Content) => void; /** More titles are still to come: grey posters follow the last one, so the page can be scrolled ahead of them. */ more?: boolean }) {
-  const pointed = useRef<Content | null>(null);
+/** Tells `onSettle` what has been pointed at for a while; the function it returns is told what the mouse or keyboard focus is on, null for nothing. */
+export function useSettle<T>(onSettle?: (pointed: T) => void) {
+  const pointed = useRef<T | null>(null);
   const settle = useRef<number | null>(null);
   const wait = useCallback(() => {
     if (settle.current !== null) window.clearTimeout(settle.current);
     settle.current = pointed.current ? window.setTimeout(() => pointed.current && onSettle?.(pointed.current), SETTLE_MS) : null;
   }, [onSettle]);
-  const onPoint = useCallback(
-    (content: Content | null) => {
-      pointed.current = content;
-      wait();
-    },
-    [wait],
-  );
   useEffect(() => {
     const onScroll = () => pointed.current && wait(); // it starts again: posters pass under a resting mouse
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -42,6 +32,21 @@ export function PosterWall({ items, onLoadMore, onSettle, more = false }: { item
       if (settle.current !== null) window.clearTimeout(settle.current);
     };
   }, [wait]);
+  return useCallback(
+    (now: T | null) => {
+      pointed.current = now;
+      wait();
+    },
+    [wait],
+  );
+}
+
+/**
+ * Movies, TV Shows and My List on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
+ * and facts at its foot (all in the CSS): it covers none of the others and none of them moves. `onSettle` tells which one has been pointed at for a while.
+ */
+export function PosterWall({ items, onLoadMore, onSettle, more = false }: { items: Content[]; onLoadMore?: () => void; onSettle?: (content: Content) => void; /** More titles are still to come: grey posters follow the last one, so the page can be scrolled ahead of them. */ more?: boolean }) {
+  const onPoint = useSettle(onSettle);
 
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {

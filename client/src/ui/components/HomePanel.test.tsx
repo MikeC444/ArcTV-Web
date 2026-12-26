@@ -32,13 +32,14 @@ const move = (el: Element, movementX: number, pointerType = "mouse") => {
   Object.defineProperties(event, { movementX: { value: movementX }, movementY: { value: 0 }, pointerType: { value: pointerType } });
   act(() => void el.dispatchEvent(event));
 };
+const leave = (el: Element) => act(() => void el.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body })));
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const open = () => Array.from(host.querySelectorAll(".panel[data-open]")).map((el) => el.querySelector(".card__title")!.textContent);
 
 describe("HomePanel", () => {
   it("opens after the mouse rests on it, with its facts, description and rating", () => {
     move(card(0), 4);
-    wait(100);
+    wait(400);
     expect(open()).toEqual([]);
     wait(200);
     expect(open()).toEqual(["one"]);
@@ -56,10 +57,32 @@ describe("HomePanel", () => {
 
   it("keeps one open per row and marks the row, which makes the room below", () => {
     move(card(0), 4);
-    wait(300);
+    wait(600);
     expect(host.querySelector(".row")!.getAttribute("data-open")).toBe("true");
+    leave(card(0));
     move(card(1), 4);
+    wait(250);
+    expect(open()).toEqual(["one"]); // stays until the next one opens, so the row does not slide away under the mouse
     wait(100); // quicker, as the row is already open
     expect(open()).toEqual(["two"]);
+    wait(1000);
+    expect(open()).toEqual(["two"]);
+  });
+
+  it("does not open for a mouse passing over, and closes once the mouse has left the row", () => {
+    move(card(0), 4);
+    wait(300);
+    leave(card(0));
+    wait(1000);
+    expect(open()).toEqual([]);
+
+    move(card(0), 4);
+    wait(600);
+    leave(card(0));
+    move(card(1), 4);
+    wait(100);
+    leave(card(1)); // passed over the second on its way out
+    wait(200);
+    expect(open()).toEqual([]);
   });
 });

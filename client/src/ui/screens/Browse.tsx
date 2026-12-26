@@ -21,7 +21,7 @@ import { ContentCard } from "../components/ContentCard";
 import { GenrePicker } from "../components/GenrePicker";
 import { SortPicker } from "../components/SortPicker";
 import { HomeGlow } from "../components/HomeGlow";
-import { PosterWall, PosterWallSkeleton } from "../components/PosterWall";
+import { PosterWall, PosterWallSkeleton, useSettle } from "../components/PosterWall";
 import { ScrollRow } from "../components/ScrollRow";
 import { BRAND, LOGOS } from "../components/serviceBrand";
 import { ServiceFeature } from "../components/ServiceFeature";
@@ -434,18 +434,32 @@ function ServiceWall({ service, name, pager: everything, topTen, onTopTen }: { s
   const onLoadMore = useCallback(() => void (total && loadMore()), [loadMore, total]);
   const brand = BRAND[service];
   const logo = LOGOS[service];
+  // the page glows in the service's own colour, until a picture has been pointed at for a while: then in that one's
+  const listKey = `${chosen}|${kind}|${sort}`;
+  const [lit, setLit] = useState<{ listKey: string; url: string } | null>(null);
+  const light = lit?.listKey === listKey ? lit.url : null;
+  const onPicture = useCallback((url: string) => setLit({ listKey, url }), [listKey]);
+  const onSettle = useCallback((c: Content) => {
+    const url = c.posterUrl ?? c.backdropUrl;
+    if (url) onPicture(url);
+  }, [onPicture]);
+  const onPoint = useSettle(onPicture);
+  const point = (target: EventTarget) => onPoint((target as Element).closest(".card, .svcf__tile, .svcf__big, .svcf__boxset")?.querySelector<HTMLImageElement>(".card__img, .svcf__art")?.src ?? null);
   const waiting = pager.status === "loading" || (ranked && topTen === null); // titles are not taken out of the wall once they are on screen
   return (
     <div className="wallpage svcpage" style={brand?.glow ? ({ "--svc-light": brand.glow.join(", ") } as CSSProperties) : undefined}>
-      <div className="svcpage__light" aria-hidden="true" />
+      <HomeGlow url={light} upcoming={NONE_UPCOMING} fadeMs={WALL_FADE_MS} />
+      <div className="svcpage__light" data-lit={light !== null} aria-hidden="true" />
       <BackButton fallback={routes.home} className="svcpage__back" />
       <h1 className="svcpage__logo">{logo ? <img src={logo} alt={name} data-logo={brand?.onDark} draggable={false} /> : name}</h1>
       <div className="wallpage__head" data-spatial-line="true">
         <SlideTabs label="Show" options={KINDS} value={kind} onChange={(k) => change("type", k)} className="stabs--sort" primary />
         <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />
       </div>
-      {ranked ? <TopTenRow service={service} onTitles={onTopTen} /> : null}
-      <ServiceFeature service={service} kind={kind} providerId={providerId} group={chosen ? asked : null} onGroup={(g) => change("group", g)} />
+      <div onPointerOver={(event) => event.pointerType === "mouse" && point(event.target)} onPointerLeave={() => onPoint(null)} onFocus={(event) => event.target.matches(":focus-visible") && point(event.target)} onBlur={() => onPoint(null)}>
+        {ranked ? <TopTenRow service={service} onTitles={onTopTen} /> : null}
+        <ServiceFeature service={service} kind={kind} providerId={providerId} group={chosen ? asked : null} onGroup={(g) => change("group", g)} />
+      </div>
       <h2 className="svcpage__title" aria-live="polite">{chosen ?? `${kind === "MOVIE" ? "Movies" : kind === "TV_SHOW" ? "TV shows" : "Everything"} on ${name}`}</h2>
       {waiting ? (
         <PosterWallSkeleton />
@@ -454,7 +468,7 @@ function ServiceWall({ service, name, pager: everything, topTen, onTopTen }: { s
       ) : items.length === 0 && (!hasMore || total === 0) ? (
         <p className="page__empty">{chosen ? `No ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} here right now.` : `Your addons didn't return any ${name} ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} right now.`}</p>
       ) : (
-        <PosterWall key={`${chosen}|${kind}|${sort}`} items={items} onLoadMore={hasMore ? onLoadMore : undefined} more={hasMore} />
+        <PosterWall key={listKey} items={items} onLoadMore={hasMore ? onLoadMore : undefined} onSettle={onSettle} more={hasMore} />
       )}
       {chosen && !hasMore ? <p className="svcpage__credit">Where to watch: JustWatch, through TMDB.</p> : null}
     </div>
