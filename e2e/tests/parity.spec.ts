@@ -63,7 +63,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     await page.waitForTimeout(600);
     const play = page.locator(".hero__actions .mbtn").first();
     near(await play.evaluate((el) => el.getBoundingClientRect().height), 52 * 1.2 * DP); // button height × the desktop hero button scale
-    near(await page.locator(".hero__actions .ibtn").first().evaluate((el) => el.getBoundingClientRect().width), 52 * 1.2 * DP);
+    near(await page.locator(".hero__actions .hround").first().evaluate((el) => el.getBoundingClientRect().width), 52 * 1.2 * DP);
     near((await page.locator(".hero__actions").boundingBox())!.x, (56 + 36) * DP, 2); // left-aligned inside the card
 
     // Home's rows are tall panels, about five and a half across (.home's own --poster-cols), with 14dp gaps and no captions; Continue Watching has the same ones

@@ -868,7 +868,7 @@
 /* ── Home on anything wider than a phone: one large rounded card under the bar, with the streaming-service tiles peeking in below it ──
    At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons.
    All of it hangs on .home--modern and .hero--card, which Home only sets for the modern layout (Settings → Layout); without them this is the original full-width hero. */
-.hero__mark, .hero__chips, .hero__moreinfo.mbtn { display: none; }
+.hero__mark, .hero__chips { display: none; }
 .hero__more { width: 100%; }
 .hero__meta span + span::before, .hero__metakind + span::before { content: "•"; margin: 0 0.65em; }
 .hero:not(.hero--card) .hero__metakind { display: none; }
@@ -896,9 +896,28 @@
   .hero--card .hero__genres { display: none; }
   .hero--card .hero__desc { max-width: calc(500 * var(--dp) * var(--hk)); font-weight: 500; }
   .hero--card .hero__actions { margin-top: calc(24 * var(--dp)); gap: calc(12 * var(--dp)); }
-  .hero--card .hero__moreinfo.mbtn { display: inline-flex; }
-  .hero--card .hero__act[data-act="info"] { display: none; }
-  .hero--card .hero__actions :is(.mbtn[data-variant="glass"], .ibtn) { --tvs-bg: rgba(110, 112, 122, 0.72); }
+  /* Play is a white pill; the others are round glass icons, and the one that is hovered or focused turns white and opens to show its name. They all open to the same width and in
+     the same time, so while the mouse moves along them what one gives up the next takes, and none slides out from under it. */
+  .hero--card .hero__actions { --hb-h: calc(52 * var(--dp) * var(--hb)); }
+  .hero--card .hero__actions .mbtn.mbtn { height: var(--hb-h); min-height: 0; --tvs-scale: 1; }
+  .hero--card .hero__actions .mbtn::after { content: none; }
+  .hero--card .hero__play.mbtn.mbtn { padding: 0 calc(30 * var(--dp) * var(--hb)) 0 calc(26 * var(--dp) * var(--hb)); }
+  .hero--card .hero__play .mbtn__inner.mbtn__inner { font-weight: 800; font-size: calc(16 * var(--dp) * var(--hb)); }
+  .hero--card .hero__play.tvs:is(:hover, :focus-visible):not(:disabled) { box-shadow: 0 0 0 calc(5 * var(--dp)) rgba(255, 255, 255, 0.28); }
+  .hero--card .hero__play.tvs:focus-visible:not(:disabled):not(#a) { box-shadow: 0 0 0 calc(2.5 * var(--dp)) #08080a, 0 0 0 calc(6 * var(--dp)) #fff; }
+  .hero--card .hround.mbtn.mbtn {
+    --tvs-bg: rgba(28, 28, 34, 0.5); justify-content: center; width: var(--hb-h); padding: 0; color: #fff;
+    -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition: width 280ms cubic-bezier(0.4, 0, 0.2, 1), background-color 180ms var(--ease), color 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+  .hero--card .hround .mbtn__inner { width: auto; }
+  .hero--card .hround .mbtn__lead { gap: 0; }
+  .hero--card .hround .mbtn__label { max-width: 0; opacity: 0; transition: max-width 280ms cubic-bezier(0.4, 0, 0.2, 1), margin-left 280ms cubic-bezier(0.4, 0, 0.2, 1), opacity 140ms var(--ease); }
+  .hero--card .hround.mbtn.mbtn:is(:hover, :focus-visible) { width: calc(2.75 * var(--hb-h)); }
+  .hero--card .hround:is(:hover, :focus-visible) .mbtn__label { max-width: calc(1.7 * var(--hb-h)); margin-left: calc(9 * var(--dp) * var(--hb)); opacity: 1; }
+  .hero--card .hround.mbtn.mbtn:is(:hover, :focus-visible):not(:disabled) { --tvs-bg: #fff; color: #0a0a0c; box-shadow: none; }
+  .hero--card .hround.mbtn.mbtn:focus-visible:not(:disabled):not(#a) { box-shadow: 0 0 0 calc(2.5 * var(--dp)) #08080a, 0 0 0 calc(6 * var(--dp)) #fff; }
 
   /* the part that opens: a grid row growing from nothing to its content's height, so the title above it glides up. The padding leaves room for a hovered button's growth. */
   .hero--card .hero__more { width: auto; margin: 0 calc(-12 * var(--dp)); display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 380ms var(--ease), opacity 260ms var(--ease); }
@@ -975,8 +994,11 @@
   .panel__desc { margin: calc(4 * var(--dp)) 0 0; color: var(--text); font-weight: 500; font-size: calc(17 * var(--dp)); line-height: calc(25 * var(--dp)); }
 }
 @media (min-width: 721px) and (max-width: 1100px) { .home--modern { --poster-cols: 4.2; } }
+@media (min-width: 721px) and (prefers-reduced-motion: reduce) { .hero--card .hround.mbtn.mbtn.mbtn, .hero--card .hround .mbtn__label.mbtn__label { transition: none; } }
 /* no pointer to hover with: the card is always open */
 @media (min-width: 721px) and (hover: none) {
+  .hero--card .hround.mbtn.mbtn.mbtn { width: auto; padding: 0 calc(20 * var(--dp) * var(--hb)); }
+  .hero--card .hround .mbtn__label.mbtn__label { max-width: none; margin-left: calc(9 * var(--dp) * var(--hb)); opacity: 1; } /* nor to open them with: their names always show */
   .hero--card .hero__more { grid-template-rows: 1fr; opacity: 1; }
   .hero--card .hero__scrim-x { opacity: 1; }
 }

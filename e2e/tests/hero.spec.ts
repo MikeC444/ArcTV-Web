@@ -50,7 +50,19 @@ test.describe("home hero", () => {
     await page.locator(".hero__pause").focus(); // keyboard users get it by moving into the card
     await expect.poll(height).toBeGreaterThan(100);
     await page.locator(".hero").hover();
-    await page.locator(".hero").getByRole("button", { name: "More Info" }).click();
+    // round icons, each of which opens to its name; one more press on + and the title is saved
+    const info = page.locator(".hero").getByRole("button", { name: "More Info" });
+    const width = (b: typeof info) => b.evaluate((el) => Math.round(el.getBoundingClientRect().width / el.getBoundingClientRect().height * 10));
+    expect(await width(info)).toBe(10);
+    await info.hover();
+    await expect.poll(() => width(info)).toBeGreaterThan(20);
+    await expect(info.getByText("More Info")).toHaveCSS("opacity", "1");
+    const add = page.locator(".hero").getByRole("button", { name: "Add to My List" });
+    await add.hover();
+    await expect.poll(() => width(info)).toBe(10);
+    await add.click();
+    await expect(page.locator(".hero").getByRole("button", { name: "Remove from My List" })).toBeVisible();
+    await info.click();
     await expect(page).toHaveURL(/\/detail\//);
   });
 
