@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { letShortClipsPlay, newAccount, openSignedIn } from "./helpers";
+import { letShortClipsPlay, newAccount, openSignedIn, pickSource, useOriginalLayout } from "./helpers";
 
 /**
  * Layout parity with the Firestick's Compose spec. The Fire TV reference is 960 × 540 dp at 2x = 1920 × 1080 px, so at
@@ -114,6 +114,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
 
   test("Sources: 35 / 65 split, 76dp-ish rows; Settings: side navigation + wider pane (SourcesScreen.kt; the web settings use a sticky side nav)", async ({ page }) => {
     const account = await newAccount("parity-panes");
+    await useOriginalLayout(page); // the two panes are the original layout's
     await openSignedIn(page, account, "/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
     await expect(page.locator(".source").first()).toBeVisible();
     const info = (await page.locator(".sources__info").boundingBox())!;
@@ -122,7 +123,6 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     near(poster.width, 200 * DP); // much larger than the TV's 84dp so the poster is easy to see
     near(poster.height, 300 * DP);
 
-    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original"))); // the two panes are the original layout's
     await page.goto("/settings");
     await expect(page.locator(".settings__cat").first()).toBeVisible();
     const side = (await page.locator(".settings__side").boundingBox())!;
@@ -137,7 +137,7 @@ test.describe("Fire TV layout parity @ 1920×1080 (1dp = 2px)", () => {
     await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original"))); // the original player is the one that copies the TV app
     await letShortClipsPlay(page);
     await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-    await page.locator(".source", { hasText: "Fixture HLS" }).locator(".source__surface").click();
+    await pickSource(page, "Fixture HLS");
     await expect(page.locator("video.player__video")).toBeVisible();
     await page.mouse.move(300, 300);
     const playPause = (await page.locator(".pbottom .ibtn").first().boundingBox())!;

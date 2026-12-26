@@ -8,7 +8,7 @@ import { decideProgress, nextEpisodeAfter, nextHoldSeekDelta } from "../state/pr
 import { buildGenreList } from "./genreList";
 import { validateCredentials, validateDisplayName } from "../state/auth";
 import { sortContent } from "../ui/screens/Browse";
-import { orderSources, sortStreams } from "../ui/screens/Sources";
+import { orderSources, sortStreams } from "../ui/components/SourceParts";
 import { recommendedStreamId } from "../state/sourcesData";
 import { detectDeviceCaps } from "./deviceSupport";
 import type { Content, Stream } from "./types";

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADDON, newAccount, openSignedIn } from "./helpers";
+import { ADDON, newAccount, openSignedIn, pickSource } from "./helpers";
 
 /**
  * Accessibility, checked automatically on every screen: axe-core (WCAG 2.0 / 2.1 / 2.2 A + AA and its best-practice rules) must
@@ -87,7 +87,7 @@ test.describe("accessibility", () => {
     await page.keyboard.press("Escape");
 
     await page.goto("/sources/test.arctv.fixture/TV_SHOW/fxs2/1/1");
-    await page.locator(".source", { hasText: "Fixture Direct" }).locator(".source__surface").click();
+    await pickSource(page, "Fixture Direct");
     await expect(page).toHaveURL(/\/player\//);
     await expect(page.locator("video.player__video")).toBeVisible();
     await expect.poll(() => page.locator("video.player__video").evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.5);

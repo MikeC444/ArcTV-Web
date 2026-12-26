@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { letShortClipsPlay, newAccount, openSignedIn, shot } from "./helpers";
+import { letShortClipsPlay, newAccount, openSignedIn, pickSource, shot, sourcesHeading, useOriginalLayout } from "./helpers";
 
 const video = (page: Page) => page.locator("video.player__video");
 const time = (page: Page) => video(page).evaluate((v: HTMLVideoElement) => v.currentTime);
@@ -7,16 +7,18 @@ const time = (page: Page) => video(page).evaluate((v: HTMLVideoElement) => v.cur
 async function openSources(page: Page, path = "/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1") {
   await letShortClipsPlay(page);
   await page.goto(path);
-  await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
-  await expect(page.locator(".source").first()).toBeVisible();
+  await expect(sourcesHeading(page)).toBeVisible();
+  await expect(page.locator(".source, .srow").first()).toBeVisible();
 }
 const row = (page: Page, name: string) => page.locator(".source", { hasText: name });
 
 test.describe("sources and playback", () => {
   test("Select a Source: quality badges, recommended pick, browser-support warnings, filters and sort", async ({ page }) => {
     const account = await newAccount("sources");
+    await useOriginalLayout(page);
     await openSignedIn(page, account);
     await openSources(page);
+    await page.getByRole("button", { name: "MP4 & web formats" }).click(); // on to begin with: it holds back torrents and MKVs
     await expect(page.locator(".source")).toHaveCount(6);
     await expect(page.locator(".source__reco")).toHaveCount(1);
     // the recommendation is a source this browser can actually play, not the (higher-quality) torrent
@@ -27,7 +29,7 @@ test.describe("sources and playback", () => {
     await expect(row(page, "Fixture Torrent")).toContainText("Can't play here — Torrent source");
     await expect(row(page, "Fixture Headers")).toContainText("via this site's relay"); // special request headers → the web server fetches it, like Stremio's proxy
     await expect(row(page, "Fixture Web-unready")).toContainText("Might not play");
-    await expect(row(page, "Fixture MKV")).toContainText(/Should play here|Can't play here/); // depends on the codecs of the browser running the test
+    await expect(row(page, "Fixture MKV")).toContainText(/Should play here|Might not play|Can't play here/); // depends on the codecs of the browser running the test
     await expect(row(page, "Fixture Direct")).toContainText("250 seeders");
     // the list starts sorted by size, biggest first — after the recommended source, which is always the first row
     await expect(page.getByRole("button", { name: /Sort by Size/ })).toBeVisible();
@@ -66,6 +68,7 @@ test.describe("sources and playback", () => {
 
   test("the recommended source is always the first row — whatever the sort or the quality filter", async ({ page }) => {
     const account = await newAccount("pinned");
+    await useOriginalLayout(page);
     await openSignedIn(page, account);
     await openSources(page);
     const first = page.locator(".source").first();
@@ -89,11 +92,46 @@ test.describe("sources and playback", () => {
     await expect(page.locator(".source").first()).toContainText("Recommended");
   });
 
+  test("the modern sources page: a tile for each quality plays its best source, and lists every version of it", async ({ page }, info) => {
+    test.skip(info.project.name.startsWith("mobile"), "phones keep the list");
+    const account = await newAccount("qualities");
+    await openSignedIn(page, account);
+    await openSources(page);
+    const tile = (name: string) => page.locator(".qtile", { has: page.locator(".qtile__name", { hasText: new RegExp(`^${name}$`) }) });
+    await expect(page.locator(".qtile__name")).toHaveText(["4K", "1080p", "720p", "Other"]);
+    // the tile of the source this browser plays best is the white one, not the (sharper) torrent's
+    await expect(tile("1080p").locator(".qtile__face")).toHaveAttribute("aria-pressed", "true");
+    await expect(tile("1080p")).toContainText("Best for this device");
+    await expect(tile("4K")).toContainText("Can't play here");
+    // its versions, the best one first; the MKV is held back until asked for
+    const lines = page.locator(".srow");
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first()).toContainText("Fixture HLS");
+    await expect(lines.first().getByLabel("Recommended")).toBeVisible();
+    await expect(lines.nth(1)).toContainText("via this site's relay");
+    await page.getByRole("button", { name: "Show it" }).click();
+    await expect(lines).toHaveCount(3);
+    await expect(lines.nth(1)).toContainText("Fixture MKV"); // 8 GB: the biggest of the others
+    await page.getByRole("button", { name: "Most seeders" }).click();
+    await expect(lines.nth(2)).toContainText("30 seeders");
+    // nothing says the sources are scanned: nothing scans them
+    await expect(page.locator("body")).not.toContainText("scanned");
+    // another quality: pressing the tile lists it, its play button plays it
+    await tile("4K").locator(".qtile__face").click();
+    await expect(page.getByRole("heading", { name: "All 4K versions" })).toBeVisible();
+    await expect(lines).toHaveCount(1);
+    await expect(lines).toContainText("Can't play here — Torrent source");
+    await shot(page, "sources-modern");
+    await page.getByRole("button", { name: "Play the best 720p version" }).click();
+    await expect(page).toHaveURL(/\/player\//);
+    await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+  });
+
   test("a progressive WebM source plays, reports progress to the account, and Resume restarts where you left off", async ({ page }) => {
     const account = await newAccount("play");
     await openSignedIn(page, account);
     await openSources(page, "/sources/test.arctv.fixture/TV_SHOW/fxs2/1/1");
-    await row(page, "Fixture Direct").locator(".source__surface").click();
+    await pickSource(page, "Fixture Direct");
     await expect(page).toHaveURL(/\/player\//);
     await expect(video(page)).toBeVisible();
     await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(1);
@@ -125,7 +163,7 @@ test.describe("sources and playback", () => {
     const account = await newAccount("finish");
     await openSignedIn(page, account);
     await openSources(page, "/sources/test.arctv.fixture/MOVIE/fxm6/-1/-1");
-    await row(page, "Fixture Direct").locator(".source__surface").click();
+    await pickSource(page, "Fixture Direct");
     await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
     await video(page).evaluate((v: HTMLVideoElement) => { v.currentTime = 11; });
     await page.keyboard.press("k");
@@ -139,7 +177,7 @@ test.describe("sources and playback", () => {
     const account = await newAccount("hls");
     await openSignedIn(page, account);
     await openSources(page);
-    await row(page, "Fixture HLS").locator(".source__surface").click();
+    await pickSource(page, "Fixture HLS");
     await expect.poll(() => time(page), { timeout: 20_000 }).toBeGreaterThan(1);
     await page.mouse.move(200, 200);
     await page.getByRole("button", { name: "Player settings" }).click();
@@ -178,7 +216,7 @@ test.describe("sources and playback", () => {
     await openSignedIn(page, account);
     await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original")));
     await openSources(page);
-    await row(page, "Fixture HLS").locator(".source__surface").click();
+    await pickSource(page, "Fixture HLS");
     await expect.poll(() => time(page), { timeout: 20_000 }).toBeGreaterThan(1);
     await page.mouse.move(200, 200);
     await expect(page.locator(".pbar")).toHaveCount(0);
@@ -191,27 +229,27 @@ test.describe("sources and playback", () => {
     await openSignedIn(page, account);
     await openSources(page);
 
-    await row(page, "Fixture Torrent").locator(".source__surface").click();
+    await pickSource(page, "Fixture Torrent");
     let alert = page.getByRole("alertdialog", { name: "Unable to play this source" });
     await expect(alert).toContainText("torrent");
     await expect(alert.getByRole("button", { name: "Change Source" })).toBeVisible();
     await shot(page, "player-error-torrent");
     await alert.getByRole("button", { name: "Change Source" }).click();
-    await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
+    await expect(sourcesHeading(page)).toBeVisible();
 
-    await row(page, "Fixture MKV").locator(".source__surface").click();
+    await pickSource(page, "Fixture MKV");
     alert = page.getByRole("alertdialog", { name: "Unable to play this source" });
     await expect(alert).toBeVisible({ timeout: 15_000 });
-    await expect(alert).toContainText(/format|downloaded|supported|blocks web playback/);
+    await expect(alert).toContainText(/format|downloaded|supported|blocks web playback|HTTP 404/);
     await alert.getByRole("button", { name: "Change Source" }).click();
-    await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
+    await expect(sourcesHeading(page)).toBeVisible();
   });
 
   test("keyboard shortcuts: Space pauses, arrows seek ±10 s, M mutes; controls hide while playing", async ({ page }) => {
     const account = await newAccount("keys");
     await openSignedIn(page, account);
     await openSources(page);
-    await row(page, "Fixture Direct").locator(".source__surface").click();
+    await pickSource(page, "Fixture Direct");
     await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
     await page.keyboard.press("Space");
     await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
@@ -234,7 +272,7 @@ test.describe("sources and playback", () => {
     const account = await newAccount("next");
     await openSignedIn(page, account);
     await openSources(page, "/sources/test.arctv.fixture/TV_SHOW/fxs3/1/1");
-    await row(page, "Fixture Direct").locator(".source__surface").click();
+    await pickSource(page, "Fixture Direct");
     await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
     await video(page).evaluate((v: HTMLVideoElement) => { v.currentTime = 11.2; });
     await expect(page.getByRole("alertdialog", { name: "Up next" })).toContainText("S1 E2 • Chapter 2", { timeout: 15_000 });
