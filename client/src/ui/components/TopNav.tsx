@@ -77,8 +77,8 @@ function useSlidingPill(selectedTo: string | undefined, links: string) {
 }
 
 /**
- * ui/home/TopNavBar.kt — who is watching, the links and the logo over a fade scrim (translucent over Home's hero). The original layout (Settings → Layout)
- * and phones have the logo first, every link as a word and who is watching last.
+ * ui/home/TopNavBar.kt — the logo, the links and who is watching over a fade scrim (translucent over Home's hero). In the original layout (Settings → Layout)
+ * and on phones every link is a word.
  */
 export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const { pathname } = useLocation();
@@ -119,7 +119,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   const kids = profile?.kind === "kids";
   const items = guest ? navList.map((item) => (item.to === "/settings" ? { label: "Sign In", to: routes.auth } : item)) : kids ? navList.filter((item) => item.to !== "/settings" && item.to !== "/live") : navList;
   const modern = useWideLayout();
-  // the same on every page: who is watching at the left, search as an icon before the links, the logo at the right
+  // the same on every page: the logo at the left, search as an icon before the links, who is watching at the right
   const ordered = !modern ? items : [...items.filter((item) => item.to === routes.search), ...items.filter((item) => item.to !== routes.search)];
   const { nav, pill } = useSlidingPill(navList[selected]?.to, modern ? ordered.map((item) => item.label).join() : "");
   const logo = (
@@ -138,7 +138,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
   ) : null;
   return (
     <header className={modern ? "topnav topnav--modern" : "topnav"} data-transparent={transparent} data-top={atTop} data-scrolled={scrolled} role="banner">
-      {modern ? profileLink : logo}
+      {logo}
       <nav ref={nav} className="topnav__items hide-scroll" aria-label="Primary">
         {ordered.map((item) => {
           const active = item.to === navList[selected]?.to;
@@ -168,7 +168,7 @@ export function TopNav({ transparent = false }: { transparent?: boolean }) {
           <MdSettings aria-hidden="true" />
         </Link>
       )}
-      {modern ? logo : profileLink}
+      {profileLink}
       <nav className="tabbar" aria-label="Primary">
         {[...TABS.slice(0, 3), ...(hasAnime ? [ANIME_TAB] : []), ...(hasLiveTv && !kids ? [LIVE_TAB] : []), ...TABS.slice(3)].map((tab) => {
           const active = navList[selected]?.to === tab.to;

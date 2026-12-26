@@ -227,10 +227,10 @@ function LayoutPicture({ of }: { of: LayoutChoice }) {
       {of === "modern" ? (
         <>
           <rect className="layouts__glow" width="320" height="180" />
-          <rect className="layouts__mid" x="12" y="7" width="11" height="11" rx="3" />
+          <rect className="layouts__mid" x="12" y="9" width="16" height="7" rx="2" />
           <rect className="layouts__light" x="124" y="7" width="22" height="11" rx="5.5" />
           {across(3, 152, 11, 16, 3, 6, "layouts__mid")}
-          <rect className="layouts__mid" x="292" y="9" width="16" height="7" rx="2" />
+          <rect className="layouts__mid" x="297" y="7" width="11" height="11" rx="3" />
           <rect className="layouts__photo" x="12" y="25" width="296" height="82" rx="9" />
           <rect className="layouts__light" x="24" y="80" width="72" height="8" rx="3" />
           <rect className="layouts__mid" x="24" y="93" width="48" height="4" rx="2" />

@@ -226,7 +226,7 @@
 }
 
 .topnav__pill { display: none; }
-/* The modern bar, on every page (not phones, nor the original layout of Settings → Layout): the profile at the left, a search icon and plain links in the middle, the logo at the right, straight on the page. */
+/* The modern bar, on every page (not phones, nor the original layout of Settings → Layout): the logo at the left, a search icon and plain links in the middle, the profile at the right, straight on the page. */
 .topnav__profilecaret { display: none; }
 @media (min-width: 721px) {
   header.topnav--modern { height: var(--nav-h); align-items: center; gap: calc(24 * var(--dp)); padding-top: 0; padding-bottom: 0; }
@@ -260,10 +260,10 @@
   header.topnav--modern .topnav__profilecaret { display: block; width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); }
 }
 @media (min-width: 1101px) {
-  header.topnav--modern .topnav__profile { grid-column: 1; grid-row: 1; justify-self: start; }
+  header.topnav--modern .topnav__logo { grid-column: 1; grid-row: 1; justify-self: start; }
   header.topnav--modern .topnav__items { grid-column: 2; grid-row: 1; }
   .topnav__copies > span { font-size: calc(17 * var(--dp)); }
-  header.topnav--modern .topnav__logo { grid-column: 3; grid-row: 1; justify-self: end; }
+  header.topnav--modern .topnav__profile { grid-column: 3; grid-row: 1; justify-self: end; }
 }
 
 /* ── Content rows and cards (ContentRow.kt / ContentCard.kt) ─────────────── */

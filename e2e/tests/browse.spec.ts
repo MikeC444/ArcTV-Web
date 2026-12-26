@@ -208,7 +208,10 @@ test.describe("browsing", () => {
       const box = (await nav.boundingBox())!;
       expect(Math.abs(box.x + box.width / 2 - width / 2), "nav items are centred in the window").toBeLessThanOrEqual(2);
       const logo = (await page.locator(".topnav__logo").boundingBox())!;
-      expect(logo.x, "the ARC TV logo is at the right").toBeGreaterThan(box.x + box.width);
+      expect(logo.x + logo.width, "the ARC TV logo is at the left").toBeLessThan(box.x);
+      const profile = (await page.locator(".topnav__profile").boundingBox())!;
+      expect(profile.x, "who is watching is at the right").toBeGreaterThan(box.x + box.width);
+      expect(Math.abs(logo.x - (width - profile.x - profile.width)), "both as far from the edge").toBeLessThan(8);
     }
     for (const name of ["Home", "Settings"]) {
       const item = nav.getByRole("link", { name });
