@@ -88,7 +88,7 @@ export async function searchAnime(providers: CatalogProvider[], query: string, o
   return toResults(await collect(asking, (provider, onPartial) => provider.searchAnime!(query, onPartial), (c) => onUpdate(toResults(c)), timeoutMs));
 }
 
-const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /**
  * The one title to put first for a search: the exact name first, then a name that starts with what was typed, then one that has it in it.
