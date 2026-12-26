@@ -872,7 +872,7 @@
 /* ── Home on anything wider than a phone: one large rounded card under the bar, with the streaming-service tiles peeking in below it ──
    At rest the card shows the title and one line of facts; hovered or focused (data-expanded) it opens the description and the buttons.
    All of it hangs on .home--modern and .hero--card, which Home only sets for the modern layout (Settings → Layout); without them this is the original full-width hero. */
-.hero__mark, .hero__chips { display: none; }
+.hero__chips { display: none; }
 .hero__more { width: 100%; }
 .hero__meta span + span::before, .hero__metakind + span::before { content: "•"; margin: 0 0.65em; }
 .hero:not(.hero--card) .hero__metakind { display: none; }
@@ -929,7 +929,6 @@
   .hero--card .hero__morepad { padding: 0 calc(12 * var(--dp)) calc(10 * var(--dp)); }
   .hero--card[data-expanded="true"] .hero__more { grid-template-rows: 1fr; opacity: 1; }
 
-  .hero--card .hero__mark { display: block; position: absolute; z-index: 3; top: calc(20 * var(--dp)); left: calc(26 * var(--dp)); width: calc(38 * var(--dp)); height: auto; pointer-events: none; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.5)); }
   .hero--card .hero__dots { top: calc(22 * var(--dp)); right: calc(22 * var(--dp)); bottom: auto; }
 
   /* the streaming-service tiles as a strip of boxes, about six and a half across: low enough that the whole logo shows above the fold, and no captions (the logo says it) */

@@ -205,7 +205,6 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
     >
       {leaving && leavingItem ? slide(leavingItem, `out-${leaving.dir}`, false) : null}
       {slide(current, leaving ? `in-${dir}` : undefined, true)}
-      <img className="hero__mark" src="/icon-192.png" alt="" draggable={false} />
       {items.length > 1 ? (
         <div className="hero__dots" role="group" aria-label="Featured titles">
           <button type="button" className="hero__pause" aria-label={paused ? "Start the automatic slide show" : "Pause the automatic slide show"} onClick={() => setPaused((p) => !p)}>

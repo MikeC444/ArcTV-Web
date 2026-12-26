@@ -11,6 +11,7 @@ Status: ⬜ not done · ✅ done (released or merged) · ➖ not needed there (s
 
 | Date | Change | Firestick | Phone | Mac | Windows |
 |---|---|---|---|---|---|
+| 2026-12-26 | **Home's featured card no longer has Arc TV's symbol in its corner (Modern layout, tablet and desktop widths).** The logo in the top bar is right above it now. Replaces that part of the 2026-12-24 row "Home has a new layout" (`Home.tsx`, `screens.css`) | ✅ | ➖ the web's phone layout did not change | ⬜ | ⬜ |
 | 2026-12-26 | **The top bar: the logo is at the left and who is watching at the right (Modern layout, tablet and desktop widths).** They changed places on every page; search and the links stay in the middle. The small drawing of Home in Settings → Layout follows. Replaces those two places in the 2026-12-24 row "The top bar is the same on every page" (`TopNav.tsx`, `components.css`) | ✅ | ➖ the web's phone layout did not change | ⬜ | ⬜ |
 | 2026-12-26 | **Apple TV+'s page: the "Apple Originals" pictures slide on by themselves (Modern layout, tablet and desktop widths).** Every 3 s to the next, around and around; not while the mouse is on them or the keyboard is in them, and not when the device asks for less motion (`Carousel` in `ServiceFeature.tsx`). On the Firestick they also go on while the remote is on them, but wait 7 s after a press | ✅ | ➖ the web's phone layout did not change | ⬜ | ⬜ |
 | 2026-12-26 | **"Picked for you" is much closer to what you like (every layout, phones too).** It compared genres of the Home rows, so film fans got mostly series, and Toy Story brought Rick and Morty. Now: candidates are what is most like up to 12 of your own titles (`GET /api/similar`, also titles on no Home row) plus the Home rows; score = closeness 0.6 + taste 0.4, then up to 40 % for the rating; films and series in the proportion you like them; nothing unreleased, unrated or below 5.5; the reason names the title it is like. The text in Settings, Recommendations says so too (`domain/recommend/`, `state/related.ts`, `docs/RECOMMENDATIONS.md`) | ✅ | ⬜ | ⬜ | ⬜ |
@@ -172,7 +173,7 @@ Admin-only changes (the developer panel) are not ported: no TV or phone equivale
 
 | Change | Where it is | Web |
 |---|---|---|
-| Home's featured card no longer has Arc TV's symbol in its corner: the logo is right above it now (`hero__mark` in `Home.tsx`) | Firestick (unreleased) | ⬜ |
+| Home's featured card no longer has Arc TV's symbol in its corner: the logo is right above it now | Firestick (unreleased) | ✅ |
 | A film opened from its poster on Home while the trailer plays there: the trailer comes along and starts over on the film's page about 4.5 s after the press, once YouTube's buttons are gone, instead of being loaded again | Firestick (unreleased) | ⬜ |
 | How loud trailers are: a slider in Settings, Home Rows, under "Trailer sound", 10 to 100 % in steps of 10 | Firestick (unreleased) | ⬜ |
 | A movie's page: back in sight within a minute its trailer is there at once. Out of sight it plays on, silent and at a quarter of its speed, instead of being paused, so YouTube's title does not have to pass again (on the web about 4 s) | Firestick (unreleased) | ⬜ |
