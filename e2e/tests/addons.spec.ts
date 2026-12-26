@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADDON, newAccount, openSignedIn, shot } from "./helpers";
+import { letShortClipsPlay, ADDON, newAccount, openSignedIn, pickSource, shot, sourcesHeading, useOriginalLayout } from "./helpers";
 
 /**
  * "Is the web app really asking my addons for streams when I press Play?" — proven against fixture addons that behave
@@ -12,14 +12,17 @@ const clearRequests = () => fetch(`${ADDON}/__requests`, { method: "DELETE" });
 test.describe("addons are asked for streams", () => {
   test("stream-only addons (config in the URL) are queried — directly, and through the server when they block browsers", async ({ page }) => {
     const account = await newAccount("streamonly");
+    await useOriginalLayout(page);
     await account.tv.installAddon(`${ADDON}/streamonly/providers=yts,eztv|realdebrid=PLACEHOLDER/manifest.json`, 1);
     await account.tv.installAddon(`${ADDON}/nocors/streamonly/nocors=1|x=2/manifest.json`, 2);
     await account.tv.installAddon(`${ADDON}/nostreams/manifest.json`, 3);
     await clearRequests();
     await openSignedIn(page, account);
+    await letShortClipsPlay(page);
     await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-    await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
+    await expect(sourcesHeading(page)).toBeVisible();
 
+    await page.getByRole("button", { name: "MP4 & web formats" }).click(); // on to begin with: it holds back torrents and MKVs
     // catalog addon's own 6 + 2 from each stream-only addon
     await expect(page.locator(".source")).toHaveCount(10, { timeout: 20_000 });
     await expect(page.locator(".source", { hasText: "Stream providers" })).toHaveCount(2);
@@ -90,7 +93,7 @@ test.describe("addons are asked for streams", () => {
     await page.clock.install(); // lets the test jump past the watchdog timers instead of waiting a minute
     await openSignedIn(page, account);
     await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-    await page.locator(".source", { hasText: "Stream stall" }).locator(".source__surface").click();
+    await pickSource(page, "Stream stall");
     await expect(page).toHaveURL(/\/player\//);
 
     // the loading spinner is a real 48px ring, not a collapsed sliver
@@ -128,7 +131,7 @@ test.describe("addons are asked for streams", () => {
     expect(await details.textContent()).not.toMatch(/SECRET|apikey/i);
     await shot(page, "player-start-timeout");
     await alert.getByRole("button", { name: "Change Source" }).click();
-    await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
+    await expect(sourcesHeading(page)).toBeVisible();
   });
 
   test("a source marked cached that still never delivers says the host is too slow — and is not sent to the relay", async ({ page }) => {
@@ -137,7 +140,7 @@ test.describe("addons are asked for streams", () => {
     await page.clock.install();
     await openSignedIn(page, account);
     await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-    await page.locator(".source", { hasText: "Debrid.slow" }).locator(".source__surface").click();
+    await pickSource(page, "Debrid.slow");
     await expect(page.locator("video.player__video")).toBeAttached();
     await page.clock.fastForward(46_000);
     const alert = page.getByRole("alertdialog", { name: "Unable to play this source" });
@@ -149,6 +152,7 @@ test.describe("addons are asked for streams", () => {
 
   test("debrid sources say whether they are cached; not-cached ones rank lower and explain a long wait", async ({ page }) => {
     const account = await newAccount("debrid");
+    await useOriginalLayout(page);
     await account.tv.installAddon(`${ADDON}/debrid/manifest.json`, 1);
     await page.clock.install();
     await openSignedIn(page, account);

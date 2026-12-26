@@ -119,6 +119,28 @@ export async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${test.info().project.name}/${name}.jpg`, type: "jpeg", quality: 82 });
 }
 
+/** Settings → Layout → Original, for a test about the pages as they were before the modern design. Call it before the first page opens. */
+export const useOriginalLayout = (page: Page) => page.addInitScript(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original")));
+
+/** The sources page, whichever layout it is in. */
+export const sourcesHeading = (page: Page) => page.getByRole("heading", { name: /Select a Source|How do you want to watch/ });
+
+/** Presses the source whose text has `name`. The modern page lists one picture quality at a time, so its tiles are tried in turn. */
+export async function pickSource(page: Page, name: string) {
+  await expect(async () => {
+    const original = page.locator(".source", { hasText: name });
+    if (await original.count()) return original.first().locator(".source__surface").click();
+    for (const tile of await page.locator(".qtile__face").all()) {
+      await tile.click();
+      const all = page.locator('.srcpage__only[aria-pressed="true"]');
+      if (await all.count()) await all.click();
+      const line = page.locator(".srow", { hasText: name });
+      if (await line.count()) return line.first().click();
+    }
+    throw new Error(`no source "${name}" yet`);
+  }).toPass({ timeout: 20_000 });
+}
+
 /** The fixture's clips are 12 seconds long; next to a runtime of 45 minutes the player takes one for a "not ready yet" placeholder. Without a runtime it plays them. */
 export async function letShortClipsPlay(page: Page) {
   await page.route(/127\.0\.0\.1:7000\/(.*\/)?meta\//, async (route) => {

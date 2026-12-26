@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { MdArrowBack, MdBolt, MdExpandMore, MdHourglassTop, MdRefresh, MdExtension, MdInfo, MdPerson, MdSearchOff, MdSecurity, MdStar, MdSurroundSound, MdCheckCircle, MdOutlineCheckCircle, MdWifi, MdPlayArrow, MdWarningAmber, MdMenuBook } from "react-icons/md";
+import { MdArrowBack, MdBolt, MdExpandMore, MdHourglassTop, MdRefresh, MdExtension, MdInfo, MdPerson, MdSearchOff, MdStar, MdSurroundSound, MdCheckCircle, MdOutlineCheckCircle, MdWifi, MdPlayArrow, MdWarningAmber, MdMenuBook } from "react-icons/md";
 import { useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
-import { DEBRID_NAMES, describeCaps, deviceVerdict, getDeviceCaps, hasSoundHere, isWebFormat, startRank, type DeviceCaps } from "../../domain/deviceSupport";
-import { resolutionOrdinal, SOURCE_HEALTH_LABEL, type Content, type ContentType, type ResolutionTier, type Stream } from "../../domain/types";
+import { DEBRID_NAMES, deviceVerdict, getDeviceCaps, hasSoundHere, isWebFormat } from "../../domain/deviceSupport";
+import { SOURCE_HEALTH_LABEL, type Content, type ContentType, type ResolutionTier, type Stream } from "../../domain/types";
 import { formatRuntime } from "../../lib/format";
 import { useGoBack } from "../../lib/navigation";
 import { parseOptionalInt, routes } from "../../lib/routes";
+import { useWideLayout } from "../../lib/useWideLayout";
 import { smartPickingApplies, smartPickTarget } from "../../domain/smartPick";
 import { useHasPlus } from "../../state/plusAccess";
 import { useSmartPicking } from "../../state/smartPicking";
 import { putHandoff } from "../../state/streamHandoff";
-import { useSources, type AddonLookupRow } from "../../state/sourcesData";
+import { useSources } from "../../state/sourcesData";
 import { IconButton, ArcButton, Pill } from "../components/Buttons";
 import { Shimmer } from "../components/Skeletons";
 import { FullScreenError, Spinner } from "../components/States";
+import { AddonResults, DeviceSupport, noSourcesHint, orderSources, SORTS, SourcesHelp, type SourceSort } from "../components/SourceParts";
+import { SourcesWide, SourcesWideShell } from "../components/SourcesWide";
 import { Surface } from "../components/Surface";
 
 /** How long Smart source picking waits for slow addons before going with a sure pick it already has. */
@@ -27,34 +30,6 @@ const FILTERS: Array<{ id: SourceFilter; label: string }> = [
   { id: "HD_720P", label: "720p" },
   { id: "OTHER", label: "Other" },
 ];
-type SourceSort = "QUALITY" | "SEEDERS" | "SIZE";
-const SORTS: Array<{ id: SourceSort; label: string }> = [
-  { id: "QUALITY", label: "Quality" },
-  { id: "SEEDERS", label: "Seeders" },
-  { id: "SIZE", label: "Size" },
-];
-
-/**
- * The rows of Select a Source: the recommended source first — always, whatever is filtered out and however the rest is sorted —
- * then the filtered sources in the chosen order. `rest` is everything after the recommended row.
- */
-export function orderSources(all: Stream[], filtered: Stream[], recommendedId: string | null, sort: SourceSort, caps?: DeviceCaps): { list: Stream[]; rest: Stream[] } {
-  const recommended = recommendedId ? all.find((s) => s.id === recommendedId) ?? null : null;
-  const rest = sortStreams(filtered, sort, caps).filter((s) => s.id !== recommended?.id);
-  return { list: recommended ? [recommended, ...rest] : rest, rest };
-}
-
-/** "Quality" puts what this device can play first (then best resolution, then seeders); Seeders / Size are exactly what they say. */
-export function sortStreams(streams: Stream[], sort: SourceSort, caps?: DeviceCaps): Stream[] {
-  const copy = streams.slice();
-  if (sort === "QUALITY") {
-    const rank = new Map(copy.map((stream) => [stream.id, startRank(stream, caps)]));
-    return copy.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || resolutionOrdinal(a.resolutionTier) - resolutionOrdinal(b.resolutionTier) || (b.seeders ?? -1) - (a.seeders ?? -1));
-  }
-  if (sort === "SEEDERS") return copy.sort((a, b) => (b.seeders ?? -1) - (a.seeders ?? -1));
-  return copy.sort((a, b) => (b.sizeBytes ?? -1) - (a.sizeBytes ?? -1));
-}
-
 export function SourcesScreen() {
   const params = useParams<{ providerId: string; type: string; id: string; season: string; episode: string }>();
   const [search] = useSearchParams();
@@ -115,6 +90,7 @@ export function SourcesScreen() {
     putHandoff(smartPick);
     navigate(routes.player(providerId, type, id, season, episode, smartPick.id), { replace: true });
   }, [smartPick, navigate, providerId, type, id, season, episode]);
+  const modern = useWideLayout();
   const smartNote = smart && state.kind === "loaded" && !state.searchingMore && !smartPick ? "Smart source picking couldn't find a source that surely plays here, so the choice is yours." : null;
 
   useEffect(() => {
@@ -124,8 +100,9 @@ export function SourcesScreen() {
   if (state.kind === "error") return <FullScreenError message={state.message} onRetry={reload} />;
   // Still loading or searching, or about to play: the stand-in screen, never the list.
   if (smart && (state.kind === "loading" || (state.kind === "loaded" && (state.searchingMore || smartPick !== null)))) return <SmartPickShell />;
-  if (state.kind === "loading" || autoSelect) return <SourcesShell loading onBack={goBack} />;
-  return <SourcesLoaded state={state} smartNote={smartNote} onBack={goBack} onSelect={(s) => goPlay(s.id)} onManage={() => navigate(routes.settings("addons"))} onRetry={reload} />;
+  if (state.kind === "loading" || autoSelect) return modern ? <SourcesWideShell onBack={goBack} /> : <SourcesShell loading onBack={goBack} />;
+  const list = { state, smartNote, onBack: goBack, onSelect: (s: Stream) => goPlay(s.id), onManage: () => navigate(routes.settings("addons")), onRetry: reload };
+  return modern ? <SourcesWide {...list} season={season} episode={episode} /> : <SourcesLoaded {...list} />;
 }
 
 /** Shown instead of the list while Smart source picking decides: the same dark page and a spinner, nothing that looks like the source list. */
@@ -243,34 +220,11 @@ function SourcesLoaded({ state, smartNote, onBack, onSelect, onManage, onRetry }
         <div className="safety">
           <div className="safety__rule" />
           <div className="safety__row">
-            <MdSecurity className="c-text-2" aria-hidden="true" />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="t-label-md">Safe & secure</div>
-              <div className="t-label-sm c-text-2">All sources are scanned for your safety</div>
-            </div>
             <ArcButton text="How it works" icon={<MdInfo />} compact onClick={() => setShowHelp(true)} />
           </div>
         </div>
       </div>
       {showHelp ? <SourcesHelp onClose={() => setShowHelp(false)} /> : null}
-    </div>
-  );
-}
-
-function SourcesHelp({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label="How sources work" data-spatial-trap="true" style={{ flexDirection: "column", maxWidth: 560 }}>
-        <h2 className="t-title-lg" style={{ margin: 0 }}>How sources work</h2>
-        <p className="c-text-2 t-body-md">Each installed addon can offer its own streams for a title. Pick one — the recommended source is the highest quality one your browser can play.</p>
-        <p className="c-text-2 t-body-md">In a web browser, torrent and YouTube sources, plain-HTTP links, and links that need special headers can't be played. They are marked so you can choose a different source, or use the ArcTV app for those.</p>
-        <ArcButton text="Got it" icon={<MdCheckCircle />} variant="filled" onClick={onClose} dataAttrs={{ autofocus: true }} />
-      </div>
     </div>
   );
 }
@@ -313,67 +267,6 @@ export function GlowPlay({ size = 36, glow, icon = 18 }: { size?: number; glow?:
 
 const TIER_COLOR: Record<ResolutionTier, string> = { UHD_4K: "var(--accent)", FHD_1080P: "var(--azure)", HD_720P: "var(--teal)", OTHER: "var(--text-3)" };
 const HEALTH_COLOR = { VERY_HIGH: "var(--teal)", HIGH: "var(--teal)", GOOD: "var(--azure)", LOW: "var(--text-3)" } as const;
-
-function noSourcesHint(rows: AddonLookupRow[]): string {
-  if (rows.length === 0) return "You don't have any addons installed. Add a stream addon under Settings → Addons to find sources.";
-  if (rows.some((r) => r.lookup.kind === "failed")) return "Some of your addons didn't answer, so this list may be incomplete. Try again in a moment.";
-  if (rows.every((r) => r.lookup.kind === "unsupported")) return "None of your installed addons provide streams. Add a stream addon under Settings → Addons.";
-  return "Your addons were asked, but none of them has a stream for this title yet. Newer or lesser-known titles often have none.";
-}
-
-function lookupText(lookup: AddonLookupRow["lookup"]): { text: string; tone: "ok" | "muted" | "bad" } {
-  switch (lookup.kind) {
-    case "searching":
-      return { text: "Checking…", tone: "muted" };
-    case "ok":
-      return { text: `${lookup.count} source${lookup.count === 1 ? "" : "s"}`, tone: "ok" };
-    case "none":
-      return { text: "No streams for this title", tone: "muted" };
-    case "unsupported":
-      return { text: "Doesn't provide streams", tone: "muted" };
-    case "failed":
-      return { text: lookup.reason, tone: "bad" };
-  }
-}
-
-/** Which addons were asked for this title, and what each one answered — so a missing source is never a mystery. */
-function AddonResults({ rows, open }: { rows: AddonLookupRow[]; open?: boolean }) {
-  if (rows.length === 0) return null;
-  return (
-    <details className="addonres" open={open}>
-      <summary className="t-label-md c-text-2">Addon results ({rows.length})</summary>
-      <ul className="addonres__list">
-        {rows.map((row, index) => {
-          const { text, tone } = lookupText(row.lookup);
-          return (
-            <li key={`${row.name}-${index}`} className="addonres__row" data-tone={tone}>
-              <span className="t-label-md addonres__name">{row.name}</span>
-              <span className="t-label-md addonres__text">{text}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
-  );
-}
-
-/** What this browser can and can't play — the basis for every "Should play here / Can't play here" badge. */
-function DeviceSupport({ caps, streams }: { caps: DeviceCaps; streams: Stream[] }) {
-  const playable = streams.filter((s) => ["yes", "unknown"].includes(deviceVerdict(s, caps).level)).length;
-  return (
-    <details className="addonres">
-      <summary className="t-label-md c-text-2">This device: {caps.browser} — {playable} of {streams.length} sources should play</summary>
-      <ul className="devcaps">
-        {describeCaps(caps).map((c) => (
-          <li key={c.label} className="devcaps__item" data-supported={c.supported}>
-            <span aria-hidden="true">{c.supported ? "✓" : "✗"}</span> <span className="t-label-md">{c.label}</span><span className="sr-only">{c.supported ? " supported" : " not supported"}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="t-label-sm c-text-3" style={{ margin: "6px 0 0", maxWidth: 560 }}>Read from your browser. Badges on each source are worked out from its file name and link, so they're a strong hint, not a promise.</p>
-    </details>
-  );
-}
 
 const VERDICT_TONE = { yes: "ok", unknown: "muted", audio: "warn", no: "bad" } as const;
 

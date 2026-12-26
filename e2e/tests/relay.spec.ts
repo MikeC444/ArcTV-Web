@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADDON, letShortClipsPlay, newAccount, openSignedIn, shot, type TestAccount } from "./helpers";
+import { ADDON, letShortClipsPlay, newAccount, openSignedIn, pickSource, shot, sourcesHeading, type TestAccount, useOriginalLayout } from "./helpers";
 
 /**
  * Sources a browser can't fetch itself: hosts that refuse a browser-style request (hotlink protection) but serve everyone else, and
@@ -19,9 +19,9 @@ async function openFixtureSources(page: Page, account: TestAccount) {
   await openSignedIn(page, account);
   await letShortClipsPlay(page);
   await page.goto("/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-  await expect(page.getByRole("heading", { name: "Select a Source" })).toBeVisible();
+  await expect(sourcesHeading(page)).toBeVisible();
 }
-const pick = (page: Page, release: string) => page.locator(".source", { hasText: release }).locator(".source__surface").click();
+const pick = (page: Page, release: string) => pickSource(page, release);
 
 test.describe("stream relay (Stremio-style proxy) — sources a browser can't fetch itself", () => {
   test("a host that refuses the browser's own request (hotlink protection) but serves everyone else: the player asks again through the relay, and it plays", async ({ page }) => {
@@ -46,6 +46,7 @@ test.describe("stream relay (Stremio-style proxy) — sources a browser can't fe
 
   test("a source that needs special request headers (proxyHeaders) plays through the relay straight away — the browser never contacts that host", async ({ page }) => {
     const account = await newAccount("headers");
+    await useOriginalLayout(page);
     await openFixtureSources(page, account);
     await expect(page.locator(".source", { hasText: "Relay.headers" })).toContainText("via this site's relay");
     await pick(page, "Relay.headers");

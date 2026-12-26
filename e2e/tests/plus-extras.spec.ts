@@ -157,7 +157,7 @@ test.describe("ArcTV Plus extras", () => {
       // Remember if a source row (or the "Select a Source" heading) is ever on screen: the list must never flash up before the player.
       const w = window as unknown as { __sawList?: boolean };
       new MutationObserver(() => {
-        if (document.querySelector(".source, .sources__main")) w.__sawList = true;
+        if (document.querySelector(".source, .sources__main, .qtile")) w.__sawList = true;
       }).observe(document, { childList: true, subtree: true });
     });
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
@@ -173,7 +173,7 @@ test.describe("ArcTV Plus extras", () => {
   test("with Smart source picking off the list is shown as usual, and the Plus settings tab has the switch", async ({ page }) => {
     const account = await newAccount("smartoff");
     await openSignedIn(page, account, "/sources/test.arctv.fixture/MOVIE/fxm1/-1/-1");
-    await expect(page.locator(".source").first()).toBeVisible();
+    await expect(page.locator(".source, .srow").first()).toBeVisible();
     await expect(page).toHaveURL(/\/sources\//);
     await page.goto("/settings/plus-settings");
     const toggle = page.getByRole("switch", { name: "Smart source picking" });
