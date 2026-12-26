@@ -95,6 +95,30 @@ describe("a streaming service's own row", () => {
     expect(middle()).toBe("Show 2 (2020)");
     expect(container.querySelectorAll(".svcf__slide[inert]")).toHaveLength(2);
   });
+
+  it("moves Apple's pictures on by themselves, around and around, but not under the mouse or with less motion", async () => {
+    api.mockResolvedValue(page([1, 2, 3].map((n) => title(n))));
+    const { container, unmount } = show("apple");
+    await settle();
+    const middle = () => container.querySelector('.svcf__slide[data-at="0"] a')!.getAttribute("aria-label");
+    const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    expect(middle()).toBe("Show 1 (2020)");
+    await wait(3000);
+    expect(middle()).toBe("Show 2 (2020)");
+    fireEvent.pointerEnter(container.querySelector(".svcf__ring")!);
+    await wait(10_000);
+    expect(middle()).toBe("Show 2 (2020)");
+    fireEvent.pointerLeave(container.querySelector(".svcf__ring")!);
+    await wait(3000);
+    await wait(3000);
+    expect(middle()).toBe("Show 1 (2020)");
+    unmount();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const still = show("apple");
+    await settle();
+    await wait(10_000);
+    expect(still.container.querySelector('.svcf__slide[data-at="0"] a')!.getAttribute("aria-label")).toBe("Show 1 (2020)");
+  });
 });
 
 const episode = (id: string, airs: Date, weight = 50, number = 1): NewEpisode => ({ content: { id, title: id, type: "TV_SHOW", description: "", posterUrl: null, backdropUrl: null, genres: [], cast: [], seasons: [], watched: false, providerId: "p" }, season: 1, number, airs, weight });

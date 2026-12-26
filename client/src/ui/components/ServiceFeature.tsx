@@ -17,6 +17,7 @@ import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
 
 const SPOTLIGHT_MS = 8000;
+const CAROUSEL_MS = 3000;
 const DAY = 24 * 60 * 60_000;
 
 interface Props {
@@ -232,12 +233,29 @@ function Spotlight({ items }: { items: Content[] }) {
   );
 }
 
-/** Very large pictures, one in the middle and the next ones looking in at the sides, around and around. */
+/** Very large pictures, one in the middle and the next ones looking in at the sides, around and around. It goes on by itself while it is not pointed at or used with the keyboard. */
 function Carousel({ items, label: name }: { items: Content[]; label: string }) {
   const [index, setIndex] = useState(0);
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const count = items.length;
+  const held = pointed || focused;
+  useEffect(() => {
+    if (held || count < 2 || calm()) return undefined;
+    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % count), CAROUSEL_MS);
+    return () => window.clearTimeout(timer);
+  }, [index, held, count]);
   return (
-    <div className="svcf__ring" role="group" aria-roledescription="carousel" aria-label={name}>
+    <div
+      className="svcf__ring"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={name}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      onFocus={(event) => setFocused((event.target as HTMLElement).matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+    >
       <div className="svcf__slides">
         {items.map((c, i) => {
           const half = Math.floor(count / 2);
