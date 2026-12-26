@@ -276,6 +276,50 @@ test.describe("browsing", () => {
     await expect(page.locator('section[aria-label="On Netflix"]')).toHaveCount(0);
   });
 
+  test("a streaming service's page: its logo, the kinds and sorts, Netflix's Top 10, and a wall of posters", async ({ page }) => {
+    const account = await newAccount("servicepage");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await openSignedIn(page, account);
+    // the test server has no TMDB list: one page of shows, the first of which is also in the addon's list by id
+    await page.route(/streaming-titles/, (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const show = query.get("type") === "TV_SHOW";
+      const items = query.get("page") === "1" && show ? [1, 2, 3].map((n) => ({ imdbId: `tt000${n}`, type: "TV_SHOW", title: `Fixture Show ${n}`, year: 2020, rating: 7, overview: "", poster: null, backdrop: null })) : [];
+      return route.fulfill({ json: { available: true, page: 1, totalPages: 1, items } });
+    });
+    await page.goto("/streaming/netflix");
+    await expect(page.getByRole("heading", { level: 1, name: "Netflix" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Top 10 Today" }).locator(".card")).toHaveCount(3);
+    const wall = page.locator(".wall .card__surface");
+    await expect(page.getByRole("heading", { name: "Everything on Netflix" })).toBeVisible();
+    await expect(wall).toHaveCount(20); // the Top 10 is not repeated in it
+    await shot(page, "service-page");
+
+    // UP from any column goes to the line of buttons, not past it
+    await page.locator(".top10 .card__surface").nth(2).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".wallpage__head :focus")).toHaveCount(1);
+
+    // a kind on its own has no Top 10, and Back from a title returns to it
+    await page.getByRole("button", { name: "TV Shows", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "TV shows on Netflix" })).toBeVisible();
+    await expect(page.locator(".top10")).toHaveCount(0);
+    await expect(wall).toHaveCount(3);
+    await page.getByRole("button", { name: "Movies", exact: true }).click();
+    await expect(wall).toHaveCount(20);
+    await wall.first().click();
+    await expect(page).toHaveURL(/\/detail\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/streaming\/netflix\?type=MOVIE$/);
+    await expect(wall).toHaveCount(20);
+
+    // only Netflix has a Top 10
+    await page.goto("/streaming/disney");
+    await expect(page.getByRole("heading", { level: 1, name: "Disney+" })).toBeVisible();
+    await expect(wall.first()).toBeVisible();
+    await expect(page.locator(".top10")).toHaveCount(0);
+  });
+
   test("typing a search looks it up once, and the page stays where it is scrolled to while the results settle", async ({ page }) => {
     const account = await newAccount("searchonce");
     await openSignedIn(page, account);

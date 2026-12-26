@@ -5,7 +5,7 @@ import { playSound } from "./sounds";
  * Directional-key (D-pad style) navigation — an *additional* interaction mode next to mouse, touch and Tab.
  * Arrow keys move focus to the geometrically nearest focusable element in that direction, like the Fire TV remote.
  * It never engages inside text fields / sliders, and any subtree can opt out with data-spatial="off" (the player
- * handles its own keys).
+ * handles its own keys). `data-spatial-line` marks a line of buttons that UP and DOWN reach from any column.
  */
 const FOCUSABLE = 'a[href], button:not([disabled]), [role="button"]:not([aria-disabled="true"]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 type Direction = "up" | "down" | "left" | "right";
@@ -27,7 +27,8 @@ function visibleRect(el: Element): DOMRect | null {
   return rect;
 }
 
-function score(direction: Direction, from: DOMRect, to: DOMRect): number {
+/** `line`: the target sits in a line of buttons that belongs to the whole width of the page, so it is above or below everything, however far to the side. */
+function score(direction: Direction, from: DOMRect, to: DOMRect, line = false): number {
   const fx = from.left + from.width / 2;
   const fy = from.top + from.height / 2;
   const tx = to.left + to.width / 2;
@@ -61,6 +62,7 @@ function score(direction: Direction, from: DOMRect, to: DOMRect): number {
       overlap = Math.min(from.right, to.right) - Math.max(from.left, to.left);
       break;
   }
+  if (line) return major * 2 + minor * 0.1;
   // Elements lined up on the minor axis win over closer-but-offset ones.
   return major * 2 + minor * (overlap > 0 ? 1 : 4) + (overlap > 0 ? 0 : 500);
 }
@@ -74,11 +76,13 @@ export function findNext(direction: Direction, current: Element, root: ParentNod
     if (el.closest('[data-spatial="skip"]')) return;
     const rect = visibleRect(el);
     if (!rect) return;
+    const lineEl = direction === "up" || direction === "down" ? el.closest("[data-spatial-line]") : null;
+    const line = !!lineEl && !lineEl.contains(current);
     const toBar = direction === "up" && !!el.closest(".topnav");
     if (direction === "up" && fromBar && !toBar) return; // nothing is above the bar, even when the page is scrolled under it
     // The bar floats over the page but belongs at its top, across its whole width: UP reaches it from any column, but anything of the page that is
     // still above comes first unless the bar is right there (hence the heavy weight on its distance).
-    const s = toBar && !fromBar ? Math.max(0, from.top + window.scrollY - rect.height) * 5 : score(direction, from, rect);
+    const s = toBar && !fromBar ? Math.max(0, from.top + window.scrollY - rect.height) * 5 : score(direction, from, rect, line);
     if (s < (best?.score ?? Infinity)) best = { el, score: s };
   });
   return (best as { el: HTMLElement } | null)?.el ?? null;

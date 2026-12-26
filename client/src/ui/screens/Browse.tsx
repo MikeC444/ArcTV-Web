@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MdBookmarkBorder, MdCheckCircleOutline, MdExtension, MdMovie } from "react-icons/md";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GENRE_OPTIONS } from "../../domain/genreOptions";
@@ -21,6 +21,7 @@ import { SortPicker } from "../components/SortPicker";
 import { HomeGlow } from "../components/HomeGlow";
 import { PosterWall, PosterWallSkeleton } from "../components/PosterWall";
 import { ScrollRow } from "../components/ScrollRow";
+import { BRAND, LOGOS } from "../components/serviceBrand";
 import { ServiceRows } from "../components/ServiceRows";
 import { SlideTabs } from "../components/SlideTabs";
 import { TopTenRow } from "../components/TopTenRow";
@@ -388,6 +389,58 @@ export function AnimeScreen() {
   const picker = options.length > 0 ? <GenrePicker genres={options} value={genre} onChange={(g) => setParams(g ? { genre: g } : {}, { replace: true })} /> : undefined;
   return <CatalogPage title="Anime" pager={pager} headExtra={picker} emptyMessage={genre ? `No ${genre} anime found right now.` : "Your anime addons didn't return any titles right now."} />;
 }
+const KINDS: Array<{ id: "" | ContentType; label: string }> = [
+  { id: "", label: "All" },
+  { id: "MOVIE", label: "Movies" },
+  { id: "TV_SHOW", label: "TV Shows" },
+];
+
+/** A streaming service's page on anything wider than a phone: its logo in its own light, All / Movies / TV Shows and the sort, Netflix's Top 10, and a wall of posters. */
+function ServiceWall({ service, name, pager, topTen, onTopTen }: { service: string; name: string; pager: Pager; topTen: ReadonlySet<string> | null; onTopTen: (ids: ReadonlySet<string> | null) => void }) {
+  const watched = useWatchedIds();
+  const blocked = useBlockedSet();
+  const [params, setParams] = useSearchParams(); // the kind is in the address, so Back from a title returns to it
+  const kind = KINDS.find((k) => k.id !== "" && k.id === params.get("type"))?.id ?? "";
+  const [sort, setSort] = useState<SortMode>("FEATURED");
+  useEffect(() => {
+    document.title = `${name} · Arc TV`;
+  }, [name]);
+  const ranked = service === "netflix" && kind === ""; // the Top 10 mixes both kinds
+  const items = useMemo(
+    () => sortContent(withoutBlocked(pager.items, blocked), sort).filter((c) => (kind === "" || c.type === kind) && !(ranked && topTen?.has(c.id))).map((c) => withWatched(c, watched)),
+    [pager.items, blocked, sort, kind, ranked, topTen, watched],
+  );
+  // a page of titles may hold none of the chosen kind: a new function each time asks for the next one
+  const { loadMore, hasMore } = pager;
+  const total = pager.items.length;
+  const onLoadMore = useCallback(() => void (total && loadMore()), [loadMore, total]);
+  const brand = BRAND[service];
+  const logo = LOGOS[service];
+  const waiting = pager.status === "loading" || (ranked && topTen === null); // titles are not taken out of the wall once they are on screen
+  return (
+    <div className="wallpage svcpage" style={brand?.glow ? ({ "--svc-light": brand.glow.join(", ") } as CSSProperties) : undefined}>
+      <div className="svcpage__light" aria-hidden="true" />
+      <BackButton fallback={routes.home} className="svcpage__back" />
+      <h1 className="svcpage__logo">{logo ? <img src={logo} alt={name} data-logo={brand?.onDark} draggable={false} /> : name}</h1>
+      <div className="wallpage__head" data-spatial-line="true">
+        <SlideTabs label="Show" options={KINDS} value={kind} onChange={(k) => setParams(k ? { type: k } : {}, { replace: true })} className="stabs--sort" primary />
+        <SlideTabs label="Sort by" options={SORTS} value={sort} onChange={setSort} className="stabs--sort" />
+      </div>
+      {ranked ? <TopTenRow service={service} onTitles={onTopTen} /> : null}
+      <h2 className="svcpage__title">{kind === "MOVIE" ? "Movies" : kind === "TV_SHOW" ? "TV shows" : "Everything"} on {name}</h2>
+      {waiting ? (
+        <PosterWallSkeleton />
+      ) : pager.status === "error" ? (
+        <FullScreenError message="Couldn't reach your installed addons. Check your connection and try again." onRetry={pager.retry} />
+      ) : items.length === 0 && (!hasMore || total === 0) ? (
+        <p className="page__empty">{`Your addons didn't return any ${name} ${kind === "MOVIE" ? "movies" : kind === "TV_SHOW" ? "TV shows" : "titles"} right now.`}</p>
+      ) : (
+        <PosterWall key={`${kind}|${sort}`} items={items} onLoadMore={hasMore ? onLoadMore : undefined} more={hasMore} />
+      )}
+    </div>
+  );
+}
+
 /**
  * One streaming service's page (Netflix, Disney+ ...): the catalogues of every installed addon that has one for it, in the order the addon ranks them.
  * The tile that leads here only exists while such an addon is installed, so opening the address without one goes Home.
@@ -395,6 +448,7 @@ export function AnimeScreen() {
 export function StreamingServiceScreen() {
   const { service = "" } = useParams();
   const ready = useAddonsReady();
+  const wide = useWideLayout();
   const available = useStreamingServices();
   const known = streamingServiceById(service);
   const pager = usePager({ type: "service", value: service });
@@ -405,6 +459,7 @@ export function StreamingServiceScreen() {
     return () => window.clearTimeout(timer);
   }, []);
   if (!known || (ready && !available.includes(service))) return <Navigate to={routes.home} replace />;
+  if (wide) return <ServiceWall service={known.id} name={known.name} pager={pager} topTen={topTen} onTopTen={setTopTen} />;
   return <CatalogPage title={known.name} pager={pager} back={routes.home} emptyMessage={`Your addons didn't return any ${known.name} titles right now.`} placeholders intro={known.id === "netflix" ? <TopTenRow service={known.id} onTitles={setTopTen} /> : undefined} rows={known.id === "netflix"} exclude={known.id === "netflix" ? topTen : undefined} />;
 }
 export const MoviesScreen = () => <TypeScreen title="Movies" type="MOVIE" />;

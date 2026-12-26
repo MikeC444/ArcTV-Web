@@ -20,12 +20,12 @@ const SETTLE_MS = 600;
  * Movies, TV Shows and My List on anything wider than a phone: a wall of large posters. Pointing at one, or moving keyboard focus to it, only lifts it a little and shows its name
  * and facts at its foot (all in the CSS): it covers none of the others and none of them moves. `onSettle` tells which one has been pointed at for a while.
  */
-export function PosterWall({ items, onLoadMore, onSettle }: { items: Content[]; onLoadMore?: () => void; onSettle: (content: Content) => void }) {
+export function PosterWall({ items, onLoadMore, onSettle, more = false }: { items: Content[]; onLoadMore?: () => void; onSettle?: (content: Content) => void; /** More titles are still to come: grey posters follow the last one, so the page can be scrolled ahead of them. */ more?: boolean }) {
   const pointed = useRef<Content | null>(null);
   const settle = useRef<number | null>(null);
   const wait = useCallback(() => {
     if (settle.current !== null) window.clearTimeout(settle.current);
-    settle.current = pointed.current ? window.setTimeout(() => pointed.current && onSettle(pointed.current), SETTLE_MS) : null;
+    settle.current = pointed.current ? window.setTimeout(() => pointed.current && onSettle?.(pointed.current), SETTLE_MS) : null;
   }, [onSettle]);
   const onPoint = useCallback(
     (content: Content | null) => {
@@ -50,7 +50,7 @@ export function PosterWall({ items, onLoadMore, onSettle }: { items: Content[]; 
     const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onLoadMore(), { rootMargin: "1200px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [onLoadMore, items.length]);
+  }, [onLoadMore, items.length, more]);
   return (
     <>
       <div className="grid wall" role="list">
@@ -59,8 +59,10 @@ export function PosterWall({ items, onLoadMore, onSettle }: { items: Content[]; 
             <WallPoster content={content} onPoint={onPoint} />
           </div>
         ))}
+        {/* the first one is the trigger, so the next page starts loading as it comes near */}
+        {more ? Array.from({ length: 12 }, (_, i) => <div key={`more${i}`} ref={i === 0 ? sentinel : undefined} aria-hidden="true"><Shimmer width="100%" radius="calc(12 * var(--dp))" style={{ aspectRatio: "2 / 3" }} /></div>) : null}
       </div>
-      <div ref={sentinel} style={{ height: 1 }} aria-hidden="true" />
+      <div ref={more ? undefined : sentinel} style={{ height: 1 }} aria-hidden="true" />
       <div style={{ height: "calc(48 * var(--dp))" }} />
     </>
   );

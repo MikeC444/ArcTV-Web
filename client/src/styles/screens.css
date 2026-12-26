@@ -1441,3 +1441,26 @@
   .qtiles:has(> :nth-child(4)) .qtile { max-width: none; height: 206px; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .qtile { transition: none; } }
+
+/* ── A streaming service's page in the modern layout (ServiceWall in Browse.tsx): its logo in its own light over Movies' wall of posters ── */
+@media (min-width: 721px) {
+  .svcpage__light.svcpage__light { position: absolute; inset: 0 0 auto; height: 100vh; background: radial-gradient(70% 62% at 50% -6%, rgba(var(--svc-light, 120, 120, 150), 0.34), rgba(var(--svc-light, 120, 120, 150), 0.1) 55%, transparent 80%); pointer-events: none; }
+  .svcpage__back.ibtn { position: absolute; z-index: 2; left: var(--pad-x); top: calc(var(--nav-h) + 26 * var(--dp)); width: calc(52 * var(--dp)); height: calc(52 * var(--dp)); --tvs-bg: rgba(255, 255, 255, 0.13); --tvs-border: #fff; }
+  .svcpage__logo { display: grid; place-items: center; height: calc(108 * var(--dp)); margin: calc(8 * var(--dp)) calc(var(--pad-x) + 70 * var(--dp)) calc(28 * var(--dp)); font-size: calc(58 * var(--dp)); line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; text-align: center; }
+  .svcpage__logo img { width: auto; height: auto; max-width: min(calc(370 * var(--dp)), 100%); max-height: calc(108 * var(--dp)); object-fit: contain; filter: drop-shadow(0 calc(8 * var(--dp)) calc(30 * var(--dp)) rgba(0, 0, 0, 0.45)); user-select: none; }
+  .svcpage__logo img[data-logo="white"] { filter: brightness(0) invert(1) drop-shadow(0 calc(8 * var(--dp)) calc(30 * var(--dp)) rgba(0, 0, 0, 0.45)); }
+  .svcpage :is(.svcpage__title, .top10 .row__title) { margin: 0; font-size: calc(26 * var(--dp)); line-height: 1.2; font-weight: 800; }
+  .svcpage__title { padding: calc(28 * var(--dp)) var(--pad-x) calc(8 * var(--dp)); }
+  .svcpage .top10 { --t10-w: clamp(110px, 9.6vw, calc(176 * var(--dp))); padding-top: calc(30 * var(--dp)); }
+  .svcpage .top10 :is(.top10__badge, .card__rating) { display: none; } /* the logo above says the one, and the other would lie on the title */
+  .svcpage .top10__num text { stroke: #85858f; }
+  .svcpage .top10 .card { container-type: normal; }
+  .svcpage .top10 .card .card__surface.tvs { --tvs-border: #fff; --tvs-radius: calc(12 * var(--dp)); transition: transform 240ms var(--ease), box-shadow 240ms var(--ease); }
+  .svcpage .top10 .card__surface.tvs::before { content: none; }
+  .svcpage .top10 .card__surface.tvs::after { border-width: calc(3 * var(--dp)); }
+  .svcpage .top10 .card .card__surface.tvs:focus-visible:not(#a) { transform: scale(1.04); box-shadow: 0 calc(16 * var(--dp)) calc(38 * var(--dp)) rgba(0, 0, 0, 0.7); }
+}
+@media (min-width: 721px) and (hover: hover) {
+  .svcpage .top10 .card:not(:hover) .card__surface.tvs:not(:focus-visible):not(#a) { transform: none; }
+  .svcpage .top10 .card .card__surface.tvs:hover:not(#a) { transform: scale(1.04); box-shadow: 0 calc(16 * var(--dp)) calc(38 * var(--dp)) rgba(0, 0, 0, 0.7); }
+}
