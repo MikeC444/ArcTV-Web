@@ -19,6 +19,7 @@ import { createUserRouter } from "./routes/user.js";
 import { IMDB_ID } from "./tmdb.js";
 import { createTmdbCast } from "./tmdbCast.js";
 import { createWhereToWatch, MAX_TITLES } from "./whereToWatch.js";
+import { createServiceRows } from "./serviceRows.js";
 import { SessionManager } from "./session.js";
 
 /**
@@ -252,6 +253,26 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}): Ex
     }
     const found = await whereToWatch.check(titles, query.data.names.split(","), query.data.region);
     res.json({ available: Object.keys(found).length > 0, titles: found });
+  });
+
+  // The signature row of a streaming service's page: its brands, originals or channels (TMDB), or its new episodes (TVmaze). Open to visitors; off without TMDB_API_KEY.
+  const serviceRows = createServiceRows(config.tmdbKey, whereToWatch);
+  const region = z.string().regex(/^[A-Z]{2}$/);
+  const groupQuery = z.object({ service: z.string().max(30), group: z.string().max(30), type: z.enum(["MOVIE", "TV_SHOW"]), page: z.coerce.number().int().min(1).max(25), region });
+  api.get("/service-titles", perClient(120), async (req, res) => {
+    const query = groupQuery.safeParse(req.query);
+    if (!query.success || !serviceRows.has(query.data.service, query.data.group)) throw new ApiError(400, "bad_request", "Unknown service or group.");
+    const { service, group, type, page } = query.data;
+    const none = { available: false, items: [], page, totalPages: 0 };
+    res.json(serviceRows.enabled ? await serviceRows.titles(service, group, type, page, query.data.region).catch(() => none) : none);
+  });
+  const episodesQuery = z.object({ service: z.string().max(30), from: z.string().date(), region });
+  api.get("/service-episodes", perClient(60), async (req, res) => {
+    const query = episodesQuery.safeParse(req.query);
+    // only this week and the last: any other day would be asked of TVmaze for nothing
+    if (!query.success || !serviceRows.hasEpisodes(query.data.service) || Math.abs(Date.parse(query.data.from) - Date.now()) > 9 * 24 * 60 * 60_000) throw new ApiError(400, "bad_request", "Unknown service or day.");
+    const none = { available: false, episodes: [] };
+    res.json(serviceRows.enabled ? await serviceRows.episodes(query.data.service, query.data.from, query.data.region).then((episodes) => ({ available: true, episodes }), () => none) : none);
   });
 
   // TV guide for the Live TV tab: public XMLTV listings per country, matched to the addon's channel names (see epg/epgService.ts).

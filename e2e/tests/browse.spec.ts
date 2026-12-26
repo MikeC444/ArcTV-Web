@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADDON, cards, newAccount, openSignedIn, shot } from "./helpers";
+import { ADDON, cards, newAccount, openSignedIn, shot, useOriginalLayout } from "./helpers";
 
 test.describe("browsing", () => {
   test("Home: rotating hero, Continue Watching first, addon rows, watched tick, empty/error states", async ({ page }) => {
@@ -274,6 +274,85 @@ test.describe("browsing", () => {
     // an ordinary search is as it was
     await field.fill("crimson");
     await expect(page.locator('section[aria-label="On Netflix"]')).toHaveCount(0);
+  });
+
+  test("a streaming service's page: its logo, the kinds and sorts, Netflix's Top 10, and a wall of posters", async ({ page }) => {
+    const account = await newAccount("servicepage");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await openSignedIn(page, account);
+    // the test server has no TMDB list: one page of shows, the first of which is also in the addon's list by id
+    await page.route(/streaming-titles/, (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const show = query.get("type") === "TV_SHOW";
+      const items = query.get("page") === "1" && show ? [1, 2, 3].map((n) => ({ imdbId: `tt000${n}`, type: "TV_SHOW", title: `Fixture Show ${n}`, year: 2020, rating: 7, overview: "", poster: null, backdrop: null })) : [];
+      return route.fulfill({ json: { available: true, page: 1, totalPages: 1, items } });
+    });
+    await page.goto("/streaming/netflix");
+    await expect(page.getByRole("heading", { level: 1, name: "Netflix" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Top 10 Today" }).locator(".card")).toHaveCount(3);
+    const wall = page.locator(".wall .card__surface");
+    await expect(page.getByRole("heading", { name: "Everything on Netflix" })).toBeVisible();
+    await expect(wall).toHaveCount(20); // the Top 10 is not repeated in it
+    await shot(page, "service-page");
+
+    // UP from any column goes to the line of buttons, not past it
+    await page.locator(".top10 .card__surface").nth(2).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".wallpage__head :focus")).toHaveCount(1);
+
+    // a kind on its own has no Top 10, and Back from a title returns to it
+    await page.getByRole("button", { name: "TV Shows", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "TV shows on Netflix" })).toBeVisible();
+    await expect(page.locator(".top10")).toHaveCount(0);
+    await expect(wall).toHaveCount(3);
+    await page.getByRole("button", { name: "Movies", exact: true }).click();
+    await expect(wall).toHaveCount(20);
+    await wall.first().click();
+    await expect(page).toHaveURL(/\/detail\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/streaming\/netflix\?type=MOVIE$/);
+    await expect(wall).toHaveCount(20);
+
+    // only Netflix has a Top 10
+    await page.goto("/streaming/disney");
+    await expect(page.getByRole("heading", { level: 1, name: "Disney+" })).toBeVisible();
+    await expect(wall.first()).toBeVisible();
+    await expect(page.locator(".top10")).toHaveCount(0);
+  });
+
+  test("a streaming service's own row: Disney+'s brands list their titles in the wall below; not in the Original layout", async ({ page }) => {
+    const account = await newAccount("servicerow");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await openSignedIn(page, account);
+    // the test server has no TMDB key: three Pixar films, two pages of them
+    await page.route(/\/api\/service-titles/, (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const at = Number(query.get("page"));
+      const items = query.get("group") === "pixar" && query.get("type") === "MOVIE" ? [1, 2, 3].map((n) => ({ imdbId: `tt77${at}${n}`, type: "MOVIE", title: `Pixar ${at}-${n}`, year: 2001, rating: 8, overview: "", poster: null, backdrop: null, genres: ["Animation"] })) : [];
+      return route.fulfill({ json: { available: true, page: at, totalPages: 2, items } });
+    });
+    await page.goto("/streaming/disney");
+    const row = page.getByRole("region", { name: "Explore the brands" });
+    await expect(row.getByRole("button")).toHaveCount(5);
+    const wall = page.locator(".wall .card__surface");
+    await expect(wall).toHaveCount(20);
+    await row.getByRole("button", { name: "Pixar" }).click();
+    await expect(page.getByRole("heading", { name: "Pixar on Disney+" })).toBeVisible();
+    await expect(wall).toHaveCount(6);
+    await shot(page, "service-row");
+    await wall.nth(4).click();
+    await expect(page).toHaveURL(/\/detail\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/streaming\/disney\?group=pixar$/);
+    await expect(wall).toHaveCount(6);
+    await row.getByRole("button", { name: "Pixar" }).click();
+    await expect(page.getByRole("heading", { name: "Everything on Disney+" })).toBeVisible();
+    await expect(wall).toHaveCount(20);
+
+    await useOriginalLayout(page);
+    await page.goto("/streaming/disney");
+    await expect(page.locator(".card__surface").first()).toBeVisible();
+    await expect(page.locator(".svcf")).toHaveCount(0);
   });
 
   test("typing a search looks it up once, and the page stays where it is scrolled to while the results settle", async ({ page }) => {
