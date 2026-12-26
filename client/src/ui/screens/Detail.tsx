@@ -22,7 +22,7 @@ import { ContentRow } from "../components/ContentRow";
 import { DetailWide, DetailWideSkeleton } from "../components/DetailWide";
 import { DownloadPanel } from "../components/DownloadPanel";
 import { DOWNLOAD_INVITATION, PromoDialog } from "../components/PlusPromo";
-import { HomeSkeleton } from "../components/Skeletons";
+import { HomeSkeleton, SimilarSkeleton } from "../components/Skeletons";
 import { FullScreenError } from "../components/States";
 import { ScrollRow } from "../components/ScrollRow";
 import { useFeedback } from "../../state/feedback";
@@ -58,7 +58,7 @@ function DetailPage({ providerId, type, id }: { providerId: string; type: Conten
   return <DetailContent key={state.content.id} content={state.content} similar={state.similar} providerId={providerId} trailer={trailer} releaseDate={releaseDate.kind === "found" ? releaseDate.value : releaseDate.kind === "notFound" ? "none" : null} />;
 }
 
-function DetailContent({ content, similar, providerId, trailer, releaseDate }: { content: Content; similar: Content[]; providerId: string; trailer: LookupState<string>; releaseDate: string | "none" | null }) {
+function DetailContent({ content, similar, providerId, trailer, releaseDate }: { content: Content; similar: Content[] | null; providerId: string; trailer: LookupState<string>; releaseDate: string | "none" | null }) {
   const navigate = useNavigate();
   const userId = useAuth((s) => s.user?.id);
   const items = useMyList((s) => s.items);
@@ -231,7 +231,9 @@ function DetailContent({ content, similar, providerId, trailer, releaseDate }: {
       ) : (
         <div className="detail__below">
           <CastRow cast={content.cast} compact={compact} />
-          {similar.length > 0 ? (
+          {!similar ? (
+            <SimilarSkeleton compact={compact} />
+          ) : similar.length > 0 ? (
             compact ? (
               <SimilarRow items={similar} />
             ) : (

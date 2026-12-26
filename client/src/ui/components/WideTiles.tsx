@@ -77,10 +77,20 @@ const WideTile = memo(function WideTile({ content, active, onActive }: { content
   );
 });
 
-export const WideTilesSkeleton = () => (
-  <div className="stiles stiles--loading" aria-hidden="true">
-    {Array.from({ length: 9 }, (_, i) => (
-      <Shimmer key={i} style={{ aspectRatio: "16 / 9" }} />
-    ))}
-  </div>
-);
+/** With a `title`, the heading is there already and only the pictures are waited for. */
+export const WideTilesSkeleton = ({ title }: { title?: string }) => {
+  const boxes = (
+    <div className={title ? "stiles" : "stiles stiles--loading"} aria-hidden="true">
+      {Array.from({ length: 9 }, (_, i) => (
+        <Shimmer key={i} style={{ aspectRatio: "16 / 9" }} />
+      ))}
+    </div>
+  );
+  if (!title) return boxes;
+  return (
+    <section aria-label={title} aria-busy="true">
+      <h2 className="stiles__title">{title}</h2>
+      {boxes}
+    </section>
+  );
+};

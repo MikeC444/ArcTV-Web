@@ -365,11 +365,24 @@ test.describe("browsing", () => {
     await openSignedIn(page, account);
     // the test server has no TMDB key, and the fixture's titles have no IMDb ids: one of them is given one here
     let available = true;
-    await page.route(/\/api\/similar/, (route) => route.fulfill({ json: { available, items: available ? Array.from({ length: 8 }, (_, n) => ({ imdbId: `tt88${n}`, type: "MOVIE", title: `Alike ${n}`, year: 2001, rating: 8, overview: "", poster: null, backdrop: null, genres: ["Drama"] })) : [] } }));
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/api\/similar/, async (route) => {
+      await asked;
+      await route.fulfill({ json: { available, items: available ? Array.from({ length: 8 }, (_, n) => ({ imdbId: `tt88${n}`, type: "MOVIE", title: `Alike ${n}`, year: 2001, rating: 8, overview: "", poster: null, backdrop: null, genres: ["Drama"] })) : [] } });
+    });
     await page.route(/\/meta\/movie\/tt7700001\.json/, (route) => route.fulfill({ json: { meta: { id: "tt7700001", type: "movie", name: "The One", genres: ["Drama"], releaseInfo: "2001" } } }));
     const tiles = page.getByRole("region", { name: "More like this" }).locator(".card__surface");
     await page.goto("/detail/test.arctv.fixture/MOVIE/tt7700001");
+    // grey boxes in their place until the answer is there
+    const section = page.getByRole("region", { name: "More like this" });
+    await expect(section.locator(".shimmer")).toHaveCount(9);
+    const before = (await section.locator(".shimmer").first().boundingBox())!;
+    answer();
     await expect(tiles).toHaveCount(8);
+    await expect(section.locator(".shimmer")).toHaveCount(0);
+    const after = (await tiles.first().boundingBox())!;
+    for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(after[side] - before[side])).toBeLessThan(1.5);
     await expect(tiles.first()).toHaveAccessibleName("Alike 0 (2001)");
 
     available = false;

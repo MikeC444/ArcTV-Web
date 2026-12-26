@@ -11,7 +11,7 @@ import { PanelTrailer, usePanelTrailer } from "./PanelTrailer";
 import { ScrollRow } from "./ScrollRow";
 import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
-import { WideTiles } from "./WideTiles";
+import { WideTiles, WideTilesSkeleton } from "./WideTiles";
 
 interface EpisodeActions {
   statuses: Map<string, EpisodeStatus>;
@@ -24,7 +24,8 @@ interface EpisodeActions {
 
 interface DetailWideProps {
   content: Content;
-  similar: Content[];
+  /** Null while they are being looked up. */
+  similar: Content[] | null;
   /** The full release date, or the year; null while it is being looked up. */
   releaseLabel: string | null;
   playLabel: string;
@@ -118,7 +119,7 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
         ) : (
           <BigPicture content={content} sources={[sharpBackdrop(own), own, metahub("background", content.id), content.posterUrl]} covered={covered} />
         )}
-        {similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
+        {!similar ? <WideTilesSkeleton title="More like this" /> : similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
       </div>
       {children}
     </div>
