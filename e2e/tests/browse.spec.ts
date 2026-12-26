@@ -252,6 +252,30 @@ test.describe("browsing", () => {
     await expect(page.getByText('Nothing found for "zzzzqqqq".')).toBeVisible();
   });
 
+  test("Search: a streaming service on its own shows what is on it; with a title, the ones on it come first", async ({ page }) => {
+    const account = await newAccount("searchservice");
+    await account.tv.installAddon(`${ADDON}/services/manifest.json`);
+    await openSignedIn(page, account, "/search");
+    const wide = page.viewportSize()!.width > 720;
+    const field = page.getByPlaceholder("Search movies and TV shows");
+    const cards = (heading: string) => page.locator(`section[aria-label="${heading}"] .card__surface`);
+    await field.fill("netflix");
+    await expect(cards("Netflix movies & TV shows").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "See everything on Netflix" })).toHaveAttribute("href", "/streaming/netflix");
+    await shot(page, "search-service");
+
+    // the addon lists the first twenty films on Netflix; the test server has no TMDB key, so that list decides
+    await field.fill("crimson");
+    await expect(page.getByRole("heading", { name: wide ? "Movies & TV Shows" : "Movies" })).toBeVisible();
+    await field.fill("crimson on netflix");
+    await expect(cards("On Netflix").first()).toHaveAttribute("aria-label", /crimson/i);
+    await expect(page.getByRole("heading", { name: /Titles with that name/ })).toHaveCount(0);
+    await expect(page).toHaveURL(/q=crimson(\+|%20)on(\+|%20)netflix/);
+    // an ordinary search is as it was
+    await field.fill("crimson");
+    await expect(page.locator('section[aria-label="On Netflix"]')).toHaveCount(0);
+  });
+
   test("typing a search looks it up once, and the page stays where it is scrolled to while the results settle", async ({ page }) => {
     const account = await newAccount("searchonce");
     await openSignedIn(page, account);

@@ -16,7 +16,9 @@ import { createAdminRouter } from "./routes/admin.js";
 import { createProfilesRouter } from "./routes/profiles.js";
 import { createStreamRelay } from "./streamRelay.js";
 import { createUserRouter } from "./routes/user.js";
-import { createTmdbCast, IMDB_ID } from "./tmdbCast.js";
+import { IMDB_ID } from "./tmdb.js";
+import { createTmdbCast } from "./tmdbCast.js";
+import { createWhereToWatch, MAX_TITLES } from "./whereToWatch.js";
 import { SessionManager } from "./session.js";
 
 /**
@@ -228,6 +230,28 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}): Ex
       res.removeHeader("Cache-Control");
       res.json({ cast: [] }); // a failed lookup just means no photos this time
     }
+  });
+
+  // Which titles are on a streaming service, for a search that names one ("stranger things netflix"). Open to visitors; off without TMDB_API_KEY.
+  const whereToWatch = createWhereToWatch(config.tmdbKey);
+  const whereQuery = z.object({
+    region: z.string().regex(/^[A-Z]{2}$/),
+    names: z.string().regex(/^[a-z0-9 ]{2,30}(,[a-z0-9 ]{2,30}){0,9}$/),
+    titles: z.string().max(1000).regex(/^(MOVIE|TV_SHOW):tt\d{1,10}(,(MOVIE|TV_SHOW):tt\d{1,10})*$/),
+  });
+  api.get("/where-to-watch", perClient(120), async (req, res) => {
+    const query = whereQuery.safeParse(req.query);
+    if (!query.success) throw new ApiError(400, "bad_request", "Unknown titles or service.");
+    const titles = query.data.titles.split(",").slice(0, MAX_TITLES).map((entry) => {
+      const [type, id] = entry.split(":") as ["MOVIE" | "TV_SHOW", string];
+      return { type, id };
+    });
+    if (!whereToWatch.enabled) {
+      res.json({ available: false, titles: {} });
+      return;
+    }
+    const found = await whereToWatch.check(titles, query.data.names.split(","), query.data.region);
+    res.json({ available: Object.keys(found).length > 0, titles: found });
   });
 
   // TV guide for the Live TV tab: public XMLTV listings per country, matched to the addon's channel names (see epg/epgService.ts).

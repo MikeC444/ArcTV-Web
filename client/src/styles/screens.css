@@ -101,6 +101,8 @@
 .recent__remove:hover { color: var(--text); }
 .search__heading { margin: calc(20 * var(--dp)) 0 0; padding: 0 var(--pad-x) calc(4 * var(--dp)); display: flex; align-items: baseline; gap: 10px; }
 .search__status { display: flex; align-items: center; gap: 10px; }
+.search__note { margin: calc(18 * var(--dp)) 0 0; font-size: max(14px, calc(16 * var(--dp))); }
+.searchpage__main > section + section { margin-top: calc(26 * var(--dp)); }
 @media (max-width: 560px) { .search__bar { flex-direction: column; align-items: stretch; } }
 
 /* ── Detail ──────────────────────────────────────────────────────────────── */

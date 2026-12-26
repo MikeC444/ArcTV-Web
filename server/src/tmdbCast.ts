@@ -5,6 +5,8 @@
  * which never leaves it. Only api.themoviedb.org is ever called, with ids that were checked first, so there is nothing for a visitor
  * to steer (no SSRF). Answers are kept for a day, and a lookup already in flight is shared. No key → the lookup is simply off.
  */
+import { createTmdb, IMDB_ID } from "./tmdb.js";
+
 export interface CastEntry {
   name: string;
   character: string | null;
@@ -13,36 +15,20 @@ export interface CastEntry {
 
 type Fetch = typeof fetch;
 
-const TMDB = "https://api.themoviedb.org/3";
 const IMAGE = "https://image.tmdb.org/t/p/w185";
 const TTL_MS = 24 * 60 * 60_000;
 const MAX_ENTRIES = 1000;
 const MAX_CAST = 20;
-const TIMEOUT_MS = 8_000;
-
-export const IMDB_ID = /^tt\d{1,10}$/;
 
 export function createTmdbCast(key: string | undefined, fetchImpl: Fetch = fetch) {
   const cache = new Map<string, { at: number; value: CastEntry[] }>();
   const pending = new Map<string, Promise<CastEntry[]>>();
-  // A v4 token is a long JWT ("eyJ…"); a v3 key is 32 hex characters. Either works.
-  const bearer = key?.startsWith("eyJ") === true;
-
-  async function get(path: string): Promise<unknown> {
-    const url = new URL(`${TMDB}${path}`);
-    const headers: Record<string, string> = { Accept: "application/json" };
-    if (bearer) headers.Authorization = `Bearer ${key}`;
-    else url.searchParams.set("api_key", key!);
-    const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`TMDB answered ${response.status}`);
-    return response.json();
-  }
+  const tmdb = createTmdb(key, fetchImpl);
 
   async function lookup(imdbId: string, type: "MOVIE" | "TV_SHOW"): Promise<CastEntry[]> {
-    const found = (await get(`/find/${imdbId}?external_source=imdb_id`)) as { movie_results?: Array<{ id: number }>; tv_results?: Array<{ id: number }> };
-    const id = (type === "MOVIE" ? found.movie_results?.[0]?.id : found.tv_results?.[0]?.id) ?? (type === "MOVIE" ? found.tv_results?.[0]?.id : found.movie_results?.[0]?.id);
-    if (typeof id !== "number") return [];
-    const credits = (await get(type === "MOVIE" && found.movie_results?.[0] ? `/movie/${id}/credits` : `/tv/${id}/aggregate_credits`)) as {
+    const found = await tmdb.find(imdbId, type);
+    if (!found) return [];
+    const credits = (await tmdb.get(found.type === "MOVIE" ? `/movie/${found.id}/credits` : `/tv/${found.id}/aggregate_credits`)) as {
       cast?: Array<{ name?: string; character?: string; roles?: Array<{ character?: string }>; profile_path?: string | null; order?: number }>;
     };
     return (credits.cast ?? [])
