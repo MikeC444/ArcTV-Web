@@ -172,7 +172,8 @@ Admin-only changes (the developer panel) are not ported: no TV or phone equivale
 
 | Change | Where it is | Web |
 |---|---|---|
-| A film opened from its poster on Home while the trailer plays there: the trailer comes along and starts over at once on the film's page, instead of being loaded again (on the web about 5 s) | Firestick (unreleased) | ⬜ |
+| Home's featured card no longer has Arc TV's symbol in its corner: the logo is right above it now (`hero__mark` in `Home.tsx`) | Firestick (unreleased) | ⬜ |
+| A film opened from its poster on Home while the trailer plays there: the trailer comes along and starts over on the film's page about 4.5 s after the press, once YouTube's buttons are gone, instead of being loaded again | Firestick (unreleased) | ⬜ |
 | How loud trailers are: a slider in Settings, Home Rows, under "Trailer sound", 10 to 100 % in steps of 10 | Firestick (unreleased) | ⬜ |
 | A movie's page: back in sight within a minute its trailer is there at once. Out of sight it plays on, silent and at a quarter of its speed, instead of being paused, so YouTube's title does not have to pass again (on the web about 4 s) | Firestick (unreleased) | ⬜ |
 | Cinemeta added when an account has no addon that offers catalogues (empty Home fix); the server now does this for every app version too (see `addonService.seedDefaultAddon` in the Firestick repo) | Firestick 0.3.1, phone (unreleased) | ⬜ the web app does not check this itself; the server fix covers it once deployed |
