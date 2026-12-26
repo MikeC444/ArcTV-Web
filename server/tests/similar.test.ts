@@ -17,12 +17,14 @@ function fakeTmdb() {
     10: { genres: [{ id: 35 }], ...words(7) },
     11: { genres: [{ id: 18 }], ...words(8) },
     12: { genres: [{ id: 80 }, { id: 18 }], ...words(100, 101, 102), images: { backdrops: [{ file_path: "/clean.jpg", iso_639_1: null }] } },
+    30: { genres: [{ id: 80 }, { id: 18 }], ...words(100, 101, 102) },
     20: { genres: [{ id: 80 }, { id: 18 }], ...words(100, 101, 102, 103), images: { backdrops: [{ file_path: "/x.jpg", iso_639_1: null }, { file_path: "/own20.jpg", iso_639_1: null }] } },
   };
   const fetchImpl = vi.fn(async (input: string | URL) => {
-    const { pathname } = new URL(String(input));
+    const { pathname, searchParams } = new URL(String(input));
+    if (pathname === "/3/discover/movie") return json({ results: searchParams.get("with_keywords") === "103" ? [] : [listed(30, [80, 18], { vote_count: 20_000 }), listed(31, [99])] });
     if (pathname.startsWith("/3/find/")) return json({ movie_results: pathname.endsWith("/tt1") ? [{ id: 1 }] : [], tv_results: [] });
-    if (pathname === "/3/movie/1") return json({ id: 1, genres: [{ id: 80 }, { id: 18 }], ...words(100, 101, 102, 103), recommendations: { results: recommendations }, similar: { results: similar } });
+    if (pathname === "/3/movie/1") return json({ id: 1, genres: [{ id: 80 }, { id: 18 }], keywords: { keywords: [100, 101, 102, 103].map((id) => ({ id })).concat({ id: 9, name: "duringcreditsstinger" } as { id: number }) }, recommendations: { results: recommendations }, similar: { results: similar } });
     const id = pathname.split("/").pop()!;
     return details[id] ? json({ ...details[id], external_ids: { imdb_id: `tt${id}` } }) : json({}, 500);
   });
@@ -33,16 +35,18 @@ describe("titles like another", () => {
   it("puts the closest first, and leaves out what has nothing in common, is not out yet, is obscure or cannot be looked up", async () => {
     const tmdb = fakeTmdb();
     const list = await createSimilar(KEY, tmdb.fetchImpl).to("tt1", "MOVIE");
-    expect(list.map((t) => t.imdbId)).toEqual(["tt12", "tt20", "tt11"]);
+    expect(list.map((t) => t.imdbId)).toEqual(["tt12", "tt30", "tt20", "tt11"]); // 30 was found by its keywords
     expect(list[0]).toMatchObject({ type: "MOVIE", title: "Film 12", year: 2001, genres: ["Crime", "Drama"] });
     expect(tmdb.asked()).not.toContain("/movie/13");
     expect(tmdb.asked()).not.toContain("/movie/21");
     expect(tmdb.asked()).not.toContain("/movie/22");
+    expect(tmdb.asked()).not.toContain("/movie/31");
+    expect(tmdb.asked().filter((p) => p === "/discover/movie")).toHaveLength(4); // not for the keyword that says nothing
   });
 
   it("prefers a picture without writing: the title's own when it has none, else another", async () => {
     const list = await createSimilar(KEY, fakeTmdb().fetchImpl).to("tt1", "MOVIE");
-    expect(list.map((t) => t.backdrop?.split("/").pop())).toEqual(["clean.jpg", "own20.jpg", "own11.jpg"]);
+    expect(list.map((t) => t.backdrop?.split("/").pop())).toEqual(["clean.jpg", "own30.jpg", "own20.jpg", "own11.jpg"]);
   });
 
   it("looks a title up once, and has nothing for one TMDB does not know", async () => {
