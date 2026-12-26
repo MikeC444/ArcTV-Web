@@ -163,9 +163,10 @@ test.describe("Home's rows open a title in place", () => {
       const id = new URL(route.request().url()).pathname.split("/").pop()!;
       asked.push(id);
       const body = `<body style="background:#0a0">trailer<script>
-        const say = (o) => parent.postMessage(JSON.stringify(o), "*"); window.got = [];
-        addEventListener("message", (e) => { const m = JSON.parse(e.data); got.push(m.func || m.event); if (m.event !== "listening" || window.told) return; window.told = true;
-          if (${JSON.stringify(id.startsWith("good"))}) { say({ event: "infoDelivery", info: { playerState: 1 } }); setInterval(() => say({ event: "infoDelivery", info: { currentTime: performance.now() / 1000 } }), 200); }
+        const say = (o) => parent.postMessage(JSON.stringify(o), "*"); window.got = []; window.at = 0; window.on = true;
+        const state = (s) => { on = s === 1; say({ event: "infoDelivery", info: { playerState: s } }); };
+        addEventListener("message", (e) => { const m = JSON.parse(e.data); got.push(m.func || m.event); if (m.func === "pauseVideo") state(2); if (m.func === "playVideo") state(1); if (m.func === "seekTo") at = m.args[0]; if (m.event !== "listening" || window.told) return; window.told = true;
+          if (${JSON.stringify(id.startsWith("good"))}) { say({ event: "infoDelivery", info: { playerState: 1 } }); setInterval(() => { if (on) say({ event: "infoDelivery", info: { currentTime: at += 0.2 } }); }, 200); }
           else say({ event: "onError", info: 150 }); });</script>`;
       return route.fulfill({ contentType: "text/html", body });
     });
@@ -208,8 +209,8 @@ test.describe("Home's rows open a title in place", () => {
     await expect(page.locator(".panel__trailer")).toHaveCount(0);
   });
 
-  test("a movie's page: the picture has the logo and plays the trailer by itself, and stops when it is scrolled away or a popup covers it", async ({ page }) => {
-    await withTrailers(page, ["goodxxxxxxx"]);
+  test("a movie's page: the picture has the logo and plays the trailer by itself, and when it is scrolled away or a popup covers it, it waits and then goes on from there", async ({ page }) => {
+    const asked = await withTrailers(page, ["goodxxxxxxx"]);
     const account = await newAccount("pagetrailer");
     await openSignedIn(page, account, "/detail/test.arctv.fixture/MOVIE/fxm1");
     const box = page.locator(".dwide__picture");
@@ -228,14 +229,25 @@ test.describe("Home's rows open a title in place", () => {
 
     await page.getByRole("button", { name: "Download", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(box.locator("iframe")).toHaveCount(0);
+    await expect(box).not.toHaveAttribute("data-playing");
     await expect(box.locator(".dwide__mark")).toHaveCSS("opacity", "1"); // and is back with the picture
+    await expect.poll(() => player.evaluate("on")).toBe(false);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(box.locator("iframe")).toHaveCount(1);
+    await expect(box).toHaveAttribute("data-playing", "true", { timeout: 10_000 });
     await page.setViewportSize({ width: 1000, height: 600 });
+    await page.waitForTimeout(3000); // so that where it was is well past the start
+    await expect(box).toHaveAttribute("data-playing", "true");
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" as ScrollBehavior }));
-    await expect(box.locator("iframe")).toHaveCount(0);
+    await expect(box).not.toHaveAttribute("data-playing");
+    await expect.poll(() => player.evaluate("on")).toBe(false);
+    const stopped = await player.evaluate<number>("at");
+    await page.waitForTimeout(1500);
+    expect(await player.evaluate("at")).toBe(stopped);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
+    await expect(box).toHaveAttribute("data-playing", "true", { timeout: 10_000 });
+    expect(Math.abs((await player.evaluate<number>("at")) - stopped)).toBeLessThan(1.5); // on screen where it was
+    expect(asked).toEqual(["goodxxxxxxx"]); // one and the same player all along
   });
 
   test("a movie's page plays no trailer when Settings turns them off", async ({ page }) => {

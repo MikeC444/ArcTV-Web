@@ -17,7 +17,7 @@ const MOST_SIMILAR = 15;
 const ENOUGH_SIMILAR = 6;
 
 /** DetailViewModel.kt */
-export type DetailState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "success"; content: Content; similar: Content[] };
+export type DetailState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "success"; content: Content; /** Null while they are being looked up. */ similar: Content[] | null };
 export type LookupState<T> = { kind: "idle" | "loading" | "notFound" } | { kind: "found"; value: T };
 
 export function useDetail(providerId: string, type: ContentType, id: string, watchedIds: Set<string>) {
@@ -25,7 +25,7 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
   const ready = useAddonsReady();
   const preview = useRef<Content | undefined>(consumeDetailPreview(id));
   const [content, setContent] = useState<Content | null>(preview.current ?? null);
-  const [similar, setSimilar] = useState<Content[]>([]);
+  const [similar, setSimilar] = useState<Content[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setLoading] = useState(!preview.current);
   const [trailer, setTrailer] = useState<LookupState<string>>({ kind: "idle" });
@@ -41,6 +41,7 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
     // The addon the title came from, or (when it has since been removed or turned off) whichever addon is first, which still lists related titles.
     const provider = providers.find((p) => p.id === providerId) ?? providers[0];
     if (!provider) {
+      setSimilar([]);
       if (!content) {
         setError("This addon is no longer installed.");
         setLoading(false);
@@ -52,6 +53,7 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
       const detail = await loadDetails(providers, providerId, type, id);
       if (cancelled) return;
       if (!detail) {
+        setSimilar([]);
         if (!content) setError("Couldn't load details for this title.");
         setLoading(false);
         return;
@@ -90,7 +92,7 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
         ? await api<{ items: GroupTitle[] }>(`/similar?imdbId=${detail.id}&type=${detail.type}`).then((r) => allowed(r.items.map((t) => fromListed(t, provider.id))), () => [])
         : [];
       if (cancelled) return;
-      setSimilar(recommended.slice(0, MOST_SIMILAR));
+      if (recommended.length) setSimilar(recommended.slice(0, MOST_SIMILAR));
       if (recommended.length >= ENOUGH_SIMILAR) return;
       try {
         const all: Content[] = [];
@@ -98,7 +100,7 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
         if (cancelled) return;
         setSimilar(allowed([...recommended, ...closestByGenre(detail, all)]).slice(0, MOST_SIMILAR));
       } catch {
-        /* similar row is optional */
+        if (!cancelled) setSimilar(recommended); // the row is optional
       }
     })();
     return () => {
@@ -109,6 +111,6 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
   }, [providers, ready, providerId, type, id, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const state: DetailState = content ? { kind: "success", content: withWatched(content, watchedIds), similar: similar.map((c) => withWatched(c, watchedIds)) } : error ? { kind: "error", message: error } : { kind: "loading" };
+  const state: DetailState = content ? { kind: "success", content: withWatched(content, watchedIds), similar: similar?.map((c) => withWatched(c, watchedIds)) ?? null } : error ? { kind: "error", message: error } : { kind: "loading" };
   return { state, trailer, releaseDate, reload };
 }

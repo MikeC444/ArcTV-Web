@@ -50,6 +50,32 @@ export function HeroSkeleton() {
   );
 }
 
+/** "You May Also Like" on a title's page of the original layout and of phones (`compact`): its heading and grey pictures, while the titles are looked up. */
+export function SimilarSkeleton({ compact }: { compact: boolean }) {
+  const title = "You May Also Like";
+  if (compact)
+    return (
+      <section className="similar" aria-label={title} aria-busy="true">
+        <h2 className="t-title-lg" style={{ margin: 0, padding: `${dp(6)} var(--pad-x)` }}>{title}</h2>
+        <div className="row__scroller" style={{ overflow: "hidden" }} aria-hidden="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="similar__card shimmer" />
+          ))}
+        </div>
+      </section>
+    );
+  return (
+    <section className="detail__similar" aria-label={title} aria-busy="true">
+      <h2 className="row__title" style={{ margin: 0 }}>{title}</h2>
+      <div className="row__scroller row__scroller--posters" style={{ overflow: "hidden" }} aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Shimmer key={i} width={POSTER_SLOT} style={{ flex: "none", aspectRatio: "2 / 3" }} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function RowsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div style={{ paddingTop: `calc(var(--nav-h) + ${dp(24)})` }} aria-busy="true" aria-label="Loading">

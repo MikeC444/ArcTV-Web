@@ -11,7 +11,7 @@ import { PanelTrailer, usePanelTrailer } from "./PanelTrailer";
 import { ScrollRow } from "./ScrollRow";
 import { Shimmer } from "./Skeletons";
 import { Surface } from "./Surface";
-import { WideTiles } from "./WideTiles";
+import { WideTiles, WideTilesSkeleton } from "./WideTiles";
 
 interface EpisodeActions {
   statuses: Map<string, EpisodeStatus>;
@@ -24,7 +24,8 @@ interface EpisodeActions {
 
 interface DetailWideProps {
   content: Content;
-  similar: Content[];
+  /** Null while they are being looked up. */
+  similar: Content[] | null;
   /** The full release date, or the year; null while it is being looked up. */
   releaseLabel: string | null;
   playLabel: string;
@@ -118,7 +119,7 @@ export function DetailWide({ content, similar, releaseLabel, playLabel, onPlay, 
         ) : (
           <BigPicture content={content} sources={[sharpBackdrop(own), own, metahub("background", content.id), content.posterUrl]} covered={covered} />
         )}
-        {similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
+        {!similar ? <WideTilesSkeleton title="More like this" /> : similar.length ? <WideTiles title="More like this" items={similar} active={active} onActive={setActive} /> : null}
       </div>
       {children}
     </div>
@@ -137,10 +138,19 @@ function BigPicture({ content, sources, covered }: { content: Content; sources: 
     return () => observer.disconnect();
   }, []);
   const { trailers, playing, setPlaying, sound, setSound } = usePanelTrailer(content, inView && !covered, null);
+  /** The trailer that has been on screen: it waits, paused, while the picture is out of sight, and goes on from there. */
+  const [begun, setBegun] = useState<readonly string[] | null>(null);
+  const live = trailers.length > 0;
+  const ids = live ? trailers : begun;
+  const onPlaying = (now: boolean) => {
+    setPlaying(now);
+    if (now) setBegun(trailers);
+    else if (live) setBegun(null); // it has ended
+  };
   return (
     <div ref={box} className="dwide__picture" data-playing={playing || undefined}>
       <Picture className="card__img" sources={sources} />
-      {trailers.length ? <PanelTrailer ids={trailers} onPlaying={setPlaying} /> : null}
+      {ids ? <PanelTrailer ids={ids} paused={!live} onPlaying={onPlaying} /> : null}
       <div className="dwide__shade" />
       <Picture className="dwide__mark" sources={[content.logoUrl, metahub("logo", content.id)]} fallback={<span className="dwide__mark dwide__mark--name clamp-2" aria-hidden="true">{content.title}</span>} />
       {playing ? (
