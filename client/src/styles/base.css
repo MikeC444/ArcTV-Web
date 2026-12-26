@@ -35,6 +35,11 @@ body {
 #root {
   min-height: 100vh;
 }
+/* With a mouse or trackpad the page stops dead at its top and bottom: bouncing past them showed a strip of plain black above the coloured light of Home and
+   the streaming services. Touch screens keep their bounce, as pulling down there reloads the page. */
+@media (min-width: 721px) and (hover: hover) and (pointer: fine) {
+  html, body { overscroll-behavior-y: none; }
+}
 button,
 input,
 select,
