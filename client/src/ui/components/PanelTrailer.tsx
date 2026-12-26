@@ -12,6 +12,8 @@ const FELL_BACK_MS = 1200;
 const MAX_TRIES = 3;
 /** YouTube lays its own pause icon and title over the first four seconds of any video, and has no way to turn them off: they play out unseen, behind the picture. */
 const CLEAR_MS = 4000;
+/** The picture fades in over a trailer that is stopped for a while (as in the styles) before the player is told, so that its pause icon is not seen. */
+const FADE_MS = 600;
 
 /** How long a title stays open (a panel on Home, or a film's page) before its trailer is fetched, unseen at first: it is on screen about five seconds later. */
 const TRAILER_MS = 200;
@@ -53,9 +55,9 @@ export function usePanelTrailer(content: Content, open: boolean, details: Conten
 /**
  * A trailer in YouTube's own (cookie-free) player, silent, filling the box it is put in. It is only a picture: no controls, nothing to focus or click.
  * `onPlaying(true)` comes once it plays with nothing of YouTube's on top and `onPlaying(false)` when it ends, so that YouTube's pause icon, loading,
- * "Video unavailable" and "more videos" screens are never seen. A trailer that won't play is followed by the title's next one. The player is driven by messages, which needs none of YouTube's script in our page.
+ * "Video unavailable" and "more videos" screens are never seen. While `paused` it waits behind the picture, and then goes on from where it was. A trailer that won't play is followed by the title's next one. The player is driven by messages, which needs none of YouTube's script in our page.
  */
-export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPlaying: (playing: boolean) => void }) {
+export function PanelTrailer({ ids, paused = false, onPlaying }: { ids: readonly string[]; paused?: boolean; onPlaying: (playing: boolean) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [over, setOver] = useState(false);
@@ -67,11 +69,29 @@ export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPla
   const started = useRef(false);
   /** The trailer is on screen (it starts unseen, see CLEAR_MS). */
   const shown = useRef(false);
+  const showing = useRef(0);
+  const time = useRef(0);
+  /** Where it was when it was paused. */
+  const stoppedAt = useRef<number | null>(null);
+  const stopped = useRef(false);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const onPlayingRef = useRef(onPlaying);
   onPlayingRef.current = onPlaying;
 
   const send = (message: object) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), PLAYER);
   const command = (func: string, ...args: unknown[]) => send({ event: "command", func, args });
+
+  const show = () => {
+    shown.current = true;
+    stoppedAt.current = null;
+    if (soundRef.current) command("unMute");
+    onPlayingRef.current(true);
+  };
+  const hold = () => {
+    window.clearTimeout(showing.current);
+    showing.current = 0;
+  };
 
   useEffect(() => {
     if (!id) return undefined;
@@ -81,16 +101,10 @@ export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPla
     let playing = false;
     let loading = false;
     let fellBack = 0;
-    let clear = 0;
     // the player answers only once it has been told that someone is listening, and it may not be ready for that at first
     const hello = window.setInterval(() => (heard ? window.clearInterval(hello) : send({ event: "listening", id: 1 })), 200);
     const next = () => setAttempt((n) => n + 1);
     const giveUp = window.setTimeout(next, GIVE_UP_MS);
-    const show = () => {
-      shown.current = true;
-      if (soundRef.current) command("unMute");
-      onPlayingRef.current(true);
-    };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== PLAYER || event.source !== frame.current?.contentWindow || typeof event.data !== "string") return;
       let data: { event?: string; info?: { playerState?: number; currentTime?: number } | number | null };
@@ -103,24 +117,24 @@ export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPla
       if (data.event === "onError" && !started.current) return next();
       if (!data.info || typeof data.info !== "object") return;
       const { playerState, currentTime } = data.info;
+      if (currentTime !== undefined) time.current = currentTime;
       if (playerState !== undefined) {
         playing = playerState === PLAYING;
         window.clearTimeout(fellBack);
         if (playerState === LOADING) loading = true;
         else if (playerState === NOT_STARTED && loading && !started.current) fellBack = window.setTimeout(next, FELL_BACK_MS);
       }
-      if (!playing && !shown.current) {
-        window.clearTimeout(clear); // it stalled while unseen: YouTube's icon starts over when it goes on
-        clear = 0;
-      } else if (started.current && !shown.current && !clear) clear = window.setTimeout(show, CLEAR_MS);
+      if (pausedRef.current) return;
+      if (!playing && !shown.current) hold(); // it stalled while unseen: YouTube's icon starts over when it goes on
+      else if (started.current && !shown.current && !showing.current) showing.current = window.setTimeout(show, CLEAR_MS);
       if (playing && !started.current && (currentTime ?? 0) > 0) {
         started.current = true;
         window.clearTimeout(giveUp);
-        clear = window.setTimeout(show, CLEAR_MS);
+        showing.current = window.setTimeout(show, CLEAR_MS);
         command("unloadModule", "captions"); // YouTube turns them on by itself for a muted video, on top of the title's logo
       } else if (started.current && playerState === ENDED) {
         setOver(true);
-      } else if (started.current && playerState === PAUSED && soundRef.current) {
+      } else if (shown.current && playerState === PAUSED && soundRef.current) {
         // the browser stopped it for having sound: go on without
         setSound(false);
         command("playVideo");
@@ -131,12 +145,37 @@ export function PanelTrailer({ ids, onPlaying }: { ids: readonly string[]; onPla
       window.clearInterval(hello);
       window.clearTimeout(giveUp);
       window.clearTimeout(fellBack);
-      window.clearTimeout(clear);
+      hold();
       window.removeEventListener("message", onMessage);
       onPlayingRef.current(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    if (paused) {
+      hold();
+      stopped.current = !shown.current;
+      if (shown.current) stoppedAt.current = time.current;
+      shown.current = false;
+      onPlayingRef.current(false);
+      command("mute");
+      const stop = window.setTimeout(() => {
+        stopped.current = true;
+        command("pauseVideo");
+      }, FADE_MS);
+      return () => window.clearTimeout(stop);
+    }
+    if (stoppedAt.current === null) return undefined;
+    if (!stopped.current) show(); // back before it was stopped
+    else {
+      // YouTube shows its icon again: those seconds are played once more, unseen, so that it comes on screen where it was
+      command("seekTo", Math.max(0, stoppedAt.current - CLEAR_MS / 1000), true);
+      command("playVideo");
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
 
   useEffect(() => {
     if (shown.current) command(sound ? "unMute" : "mute");
