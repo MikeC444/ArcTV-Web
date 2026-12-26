@@ -360,6 +360,25 @@ test.describe("browsing", () => {
     await expect(page.locator(".svcf")).toHaveCount(0);
   });
 
+  test("More like this: our server's recommendations in their order, and the addon's own titles of the same kind when it has none", async ({ page }) => {
+    const account = await newAccount("similar");
+    await openSignedIn(page, account);
+    // the test server has no TMDB key, and the fixture's titles have no IMDb ids: one of them is given one here
+    let available = true;
+    await page.route(/\/api\/similar/, (route) => route.fulfill({ json: { available, items: available ? Array.from({ length: 8 }, (_, n) => ({ imdbId: `tt88${n}`, type: "MOVIE", title: `Alike ${n}`, year: 2001, rating: 8, overview: "", poster: null, backdrop: null, genres: ["Drama"] })) : [] } }));
+    await page.route(/\/meta\/movie\/tt7700001\.json/, (route) => route.fulfill({ json: { meta: { id: "tt7700001", type: "movie", name: "The One", genres: ["Drama"], releaseInfo: "2001" } } }));
+    const tiles = page.getByRole("region", { name: "More like this" }).locator(".card__surface");
+    await page.goto("/detail/test.arctv.fixture/MOVIE/tt7700001");
+    await expect(tiles).toHaveCount(8);
+    await expect(tiles.first()).toHaveAccessibleName("Alike 0 (2001)");
+
+    available = false;
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "The One" })).toBeVisible();
+    await expect(tiles.first()).toBeVisible();
+    for (const href of await tiles.evaluateAll((all) => all.map((el) => el.getAttribute("href")))) expect(href).toContain("/MOVIE/");
+  });
+
   test("typing a search looks it up once, and the page stays where it is scrolled to while the results settle", async ({ page }) => {
     const account = await newAccount("searchonce");
     await openSignedIn(page, account);

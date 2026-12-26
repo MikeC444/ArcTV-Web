@@ -20,6 +20,7 @@ import { IMDB_ID } from "./tmdb.js";
 import { createTmdbCast } from "./tmdbCast.js";
 import { createWhereToWatch, MAX_TITLES } from "./whereToWatch.js";
 import { createServiceRows } from "./serviceRows.js";
+import { createSimilar } from "./similar.js";
 import { SessionManager } from "./session.js";
 
 /**
@@ -273,6 +274,16 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}): Ex
     if (!query.success || !serviceRows.hasEpisodes(query.data.service) || Math.abs(Date.parse(query.data.from) - Date.now()) > 9 * 24 * 60 * 60_000) throw new ApiError(400, "bad_request", "Unknown service or day.");
     const none = { available: false, episodes: [] };
     res.json(serviceRows.enabled ? await serviceRows.episodes(query.data.service, query.data.from, query.data.region).then((episodes) => ({ available: true, episodes }), () => none) : none);
+  });
+
+  // "More like this" on a title's page, from TMDB's recommendations. Open to visitors; off without TMDB_API_KEY.
+  const similar = createSimilar(config.tmdbKey);
+  const similarQuery = z.object({ imdbId: z.string().regex(IMDB_ID), type: z.enum(["MOVIE", "TV_SHOW"]) });
+  api.get("/similar", perClient(120), async (req, res) => {
+    const query = similarQuery.safeParse(req.query);
+    if (!query.success) throw new ApiError(400, "bad_request", "Unknown title.");
+    const none = { available: false, items: [] };
+    res.json(similar.enabled ? await similar.to(query.data.imdbId, query.data.type).then((items) => ({ available: true, items }), () => none) : none);
   });
 
   // TV guide for the Live TV tab: public XMLTV listings per country, matched to the addon's channel names (see epg/epgService.ts).

@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { distinctBy, interleave } from "../lib/format";
 import { viewerRegion } from "./streamingTitles";
 
-interface GroupTitle {
+export interface GroupTitle {
   imdbId: string;
   type: ContentType;
   title: string;
@@ -46,6 +46,9 @@ export const forgetServiceGroups = (): void => {
 const blank = { cast: [], seasons: [], watched: false };
 const genre = (name: string) => ({ id: name.toLowerCase(), name });
 
+/** A title as our server lists it, as the app's own. */
+export const fromListed = ({ imdbId, overview, poster, backdrop, genres, seasons, ...t }: GroupTitle, providerId: string | null): GroupContent => ({ ...blank, ...t, id: imdbId, description: overview, posterUrl: poster, backdropUrl: backdrop, genres: genres.map(genre), providerId, ...(seasons ? { seasonCount: seasons } : {}) });
+
 /** One page (about 20) of a group of a service's titles (Disney+'s Pixar, HBO's originals), from our server. Never throws: a failed ask is "not available". */
 export function fetchServiceGroup(service: string, group: string, type: ContentType, page: number, providerId: string | null): Promise<GroupPage> {
   const query = new URLSearchParams({ service, group, type, page: String(page), region: viewerRegion() }).toString();
@@ -56,7 +59,7 @@ export function fetchServiceGroup(service: string, group: string, type: ContentT
       (answer) => ({
         available: answer.available,
         totalPages: answer.totalPages,
-        items: answer.items.map(({ imdbId, overview, poster, backdrop, genres, seasons, ...t }) => ({ ...blank, ...t, id: imdbId, description: overview, posterUrl: poster, backdropUrl: backdrop, genres: genres.map(genre), providerId, ...(seasons ? { seasonCount: seasons } : {}) })),
+        items: answer.items.map((t) => fromListed(t, providerId)),
       }),
       () => NONE,
     );
