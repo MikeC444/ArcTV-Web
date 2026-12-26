@@ -9,7 +9,7 @@ import { detachSession, startGuestSession, startSession } from "./state/sync";
 import { AppShell } from "./ui/layout/AppShell";
 import { Spinner } from "./ui/components/States";
 import { AddAddonScreen, SettingsScreen } from "./ui/screens/Settings";
-import { AllowGuests, AuthFrame, AuthLayout, AuthMethodScreen, AuthStartScreen, ChangePasswordScreen, ForgotPasswordScreen, PasswordSignInScreen, QrSignInScreen, RequireAuth, ResetPasswordScreen } from "./ui/screens/Auth";
+import { AllowGuests, AuthFrame, AuthLayout, ChangePasswordScreen, ForgotPasswordScreen, QrSignInScreen, RequireAuth, ResetPasswordScreen, SignInScreen } from "./ui/screens/Auth";
 import { AnimeScreen, MoviesScreen, StreamingServiceScreen, MyListScreen, TvShowsScreen } from "./ui/screens/Browse";
 import { FEATURES } from "./lib/features";
 import { LiveTvScreen } from "./ui/screens/LiveTv";
@@ -90,9 +90,9 @@ export function App() {
       <Routes>
         <Route path="profiles" element={<RequireAuth><ProfilesScreen /></RequireAuth>} />
         <Route element={<AuthLayout />}>
-          <Route path="/auth" element={<AuthStartScreen />} />
-          <Route path="/auth/method/:intent" element={<AuthMethodScreen />} />
-          <Route path="/auth/password/:intent" element={<PasswordSignInScreen />} />
+          <Route path="/auth" element={<SignInScreen />} />
+          <Route path="/auth/method/:intent" element={<SignInScreen />} />
+          <Route path="/auth/password/:intent" element={<SignInScreen />} />
           <Route path="/auth/qr/:intent" element={<QrSignInScreen />} />
         </Route>
         <Route element={<AuthFrame />}>

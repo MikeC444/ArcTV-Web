@@ -10,8 +10,7 @@ import { ADDON, newAccount, openSignedIn } from "./helpers";
  */
 const SIGNED_OUT = [
   ["welcome", "/auth"],
-  ["auth-method", "/auth/method/login"],
-  ["auth-password", "/auth/password/login"],
+  ["auth-sign-up", "/auth/password/register"],
   ["auth-qr", "/auth/qr/login"],
 ] as const;
 const SIGNED_IN = [
@@ -165,7 +164,7 @@ test.describe("accessibility", () => {
 
   test("a form error is announced and tied to the fields it is about", async ({ page }) => {
     await page.goto("/auth/password/login");
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     const error = page.getByRole("alert");
     await expect(error).toHaveText("Enter your email address.");
     await expect(error).toHaveAttribute("id", "auth-error");

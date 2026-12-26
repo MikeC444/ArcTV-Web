@@ -3,16 +3,36 @@ import { expect, test } from "@playwright/test";
 import { BACKEND, newAccount, nextIp, openSignedIn, PASSWORD, Tv, uniqueEmail, useClientIp, shot } from "./helpers";
 
 test.describe("sign-in flows", () => {
-  test("the welcome screen has the hero photo, brand headline, Log In / Sign Up", async ({ page }) => {
+  test("Log In, Sign Up and the QR code are on one page, over a wall of posters, whatever the layout chosen in Settings", async ({ page }) => {
     await useClientIp(page.context());
+    let codes = 0;
+    page.on("request", (r) => (r.url().includes("/api/auth/qr/create") ? codes++ : undefined));
     await page.goto("/auth");
-    await expect(page).toHaveURL(/\/auth$/);
-    await expect(page.getByRole("heading", { name: /Your Entertainment,\s*Your Way/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
     await expect(page.getByRole("img", { name: "Arc TV" }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Log In" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign Up" })).toBeVisible();
-    await expect(page.getByText("Scan a QR code to create an account from your phone")).toBeVisible();
+    await expect(page.locator(".authwall__tile")).toHaveCount(45);
+    await expect(page.locator(".authwall")).toHaveAttribute("aria-hidden", "true");
     await shot(page, "welcome");
+
+    // the email stays when changing between the two, and nothing but the form changes
+    await page.getByPlaceholder("Email").fill("someone@example.com");
+    await page.getByRole("button", { name: "Sign Up" }).click();
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    await expect(page.getByPlaceholder("Display name")).toBeVisible();
+    await expect(page.getByPlaceholder("Email")).toHaveValue("someone@example.com");
+    await page.getByPlaceholder("Password").fill("secret-words");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(page.getByPlaceholder("Password")).toHaveAttribute("type", "text");
+    expect(codes).toBe(0); // a code is only made when asked for
+    await page.getByRole("button", { name: "Use your phone" }).click();
+    await expect(page.getByRole("heading", { name: "Scan to create your account" })).toBeVisible();
+    await page.getByRole("button", { name: "Use email and password" }).click();
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+
+    await page.evaluate(() => localStorage.setItem("mtv:v1:layout", JSON.stringify("original")));
+    await page.goto("/auth");
+    await expect(page.locator(".authwall__tile")).toHaveCount(45);
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });
 
   test("an EXISTING Fire TV account signs in with its email + password and lands on Home with its synced data", async ({ page }) => {
@@ -20,11 +40,9 @@ test.describe("sign-in flows", () => {
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "Resume Me" });
     await useClientIp(page.context());
     await page.goto("/auth");
-    await page.getByRole("button", { name: "Log In" }).click();
-    await page.getByRole("button", { name: "Use Email & Password" }).click();
     await page.getByPlaceholder("Email").fill(account.email);
     await page.getByPlaceholder("Password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "Continue Watching" })).toBeVisible(); // the TV's progress, on the web
     await expect(page.locator(".card__title", { hasText: "Resume Me" })).toBeVisible();
@@ -37,15 +55,15 @@ test.describe("sign-in flows", () => {
     const account = await newAccount("wrongpw", { addon: false });
     await useClientIp(page.context());
     await page.goto("/auth/password/login");
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page.getByRole("alert")).toHaveText("Enter your email address.");
     await page.getByPlaceholder("Email").fill("not-an-email");
     await page.getByPlaceholder("Password").fill("whatever123");
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page.getByRole("alert")).toHaveText("Enter a valid email address.");
     await page.getByPlaceholder("Email").fill(account.email);
     await page.getByPlaceholder("Password").fill("definitely-wrong");
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page.getByRole("alert")).toHaveText("Invalid email or password.");
     await expect(page).toHaveURL(/\/auth\/password\/login$/);
   });
@@ -63,7 +81,7 @@ test.describe("sign-in flows", () => {
     await page.goto("/auth/password/login");
     await page.getByPlaceholder("Email").fill(account.email);
     await page.getByPlaceholder("Password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
 
     const notice = page.getByRole("alert");
     await expect(notice).toContainText("Too many sign-in attempts right now");
@@ -74,7 +92,7 @@ test.describe("sign-in flows", () => {
 
     await page.clock.fastForward(21_000);
     await expect(notice).toHaveCount(0);
-    await page.getByRole("button", { name: "Log In" }).click();
+    await page.locator("form").getByRole("button", { name: "Log In" }).click();
     await expect(page).toHaveURL(/\/$/); // the second attempt went through
     expect(attempts).toBe(2);
   });

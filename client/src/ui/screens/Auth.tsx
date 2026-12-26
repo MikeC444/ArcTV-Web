@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { MdAdd, MdArrowBack, MdChevronRight, MdEdit, MdLock, MdMail, MdPerson, MdQrCode2, MdVisibility, MdVisibilityOff, MdWifiOff } from "react-icons/md";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { MdArrowBack, MdChevronRight, MdLock, MdMail, MdPerson, MdQrCode2, MdVisibility, MdVisibilityOff, MdWifiOff } from "react-icons/md";
 import QRCode from "qrcode";
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
-import heroImage from "../../assets/img/auth_hero_living_room.webp";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, ApiClientError } from "../../lib/api";
 import { routes } from "../../lib/routes";
+import { useWideScreen } from "../../lib/useWideLayout";
 import { DISPLAY_NAME_MAX, useAuth, validateCredentials, validateDisplayName, validateEmail, validateNewPassword, type SessionUser } from "../../state/auth";
 import { ArcButton } from "../components/Buttons";
 import { ArcLogo } from "../components/Logo";
+import { PosterBackdrop } from "../components/PosterBackdrop";
+import { SlideTabs } from "../components/SlideTabs";
 import { FullScreenError, Spinner } from "../components/States";
 import { PRIVACY_URL } from "../../domain/links";
 
@@ -22,8 +24,8 @@ function useAfterAuth(): () => void {
 const intentOf = (value: string | undefined): "login" | "register" => (value === "register" ? "register" : "login");
 
 /**
- * The page every sign-in step shares: the hero photo, the scrim and the logo stay put while the left column swaps between
- * Log In / Sign Up, the method choice, the password form and the QR code — so choosing "Log In" never leaves the page.
+ * The page every sign-in step shares: the wall of posters and the logo stay put while the column in the middle swaps between the form (Log In or Sign Up),
+ * the QR code and the password-reset steps. It is the same for everyone: it does not follow Settings → Layout, and phones have it too.
  */
 export function AuthLayout() {
   return (
@@ -37,75 +39,31 @@ export function AuthLayout() {
 export function AuthFrame() {
   return (
     <main className="authstart" id="main">
-      <img className="authstart__hero" src={heroImage} alt="" />
-      <div className="authstart__scrim" />
+      <PosterBackdrop />
       <div className="authstart__col">
-        <ArcLogo size={32} />
+        <ArcLogo size={40} />
         <Outlet />
       </div>
     </main>
   );
 }
 
-/** A "Back" button for the steps after Log In / Sign Up; returns to the first step on the same page. */
-function BackButton() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return <ArcButton text="Back" icon={<MdArrowBack />} compact onClick={() => navigate(routes.auth, { state: location.state })} />;
-}
-
-/** AuthStartScreen.kt — "Your Entertainment, Your Way", Log In / Sign Up (the hero photo is drawn by AuthLayout). */
-export function AuthStartScreen() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const notice = useAuth((s) => s.notice);
-  const clearNotice = useAuth((s) => s.clearNotice);
-  useEffect(() => {
-    document.title = "Welcome · Arc TV";
-  }, []);
+/** A text field with its icon inside, and room for a button at its end. */
+function Field({ icon, label, end, ...input }: { icon: ReactNode; label: string; end?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <>
-      {notice ? (
-        <p className="authstart__notice" role="status" onAnimationEnd={undefined}>
-          {notice}
-        </p>
-      ) : null}
-      <h1 className="t-display-md authstart__headline">
-        Your Entertainment,
-        <br />
-        <span className="brand-text">Your Way</span>
-      </h1>
-      <p className="t-body-lg c-text-2">Stream the latest movies, TV shows and more. Create an account to get the full experience.</p>
-      <div className="authstart__buttons">
-        <ArcButton text="Log In" icon={<MdPerson />} trailingChevron variant="filled" fullWidth dataAttrs={{ autofocus: true }} onClick={() => { clearNotice(); navigate(routes.authMethod("login"), { state: location.state }); }} />
-        <ArcButton text="Sign Up" icon={<MdAdd />} trailingChevron fullWidth onClick={() => { clearNotice(); navigate(routes.authMethod("register"), { state: location.state }); }} />
-      </div>
-      <p className="authstart__qr t-label-md c-text-3">
-        <MdQrCode2 aria-hidden="true" /> Scan a QR code to create an account from your phone
-      </p>
-    </>
-  );
-}
-
-/** AuthMethodScreen.kt — "Scan a QR Code" or type credentials (on the TV: "Type on My Remote"). */
-export function AuthMethodScreen() {
-  const { intent: raw } = useParams();
-  const intent = intentOf(raw);
-  const navigate = useNavigate();
-  const location = useLocation();
-  return (
-    <div className="authpane">
-      <div className="authcenter__col">
-        <h1 className="t-headline-sm" style={{ margin: 0 }}>{intent === "register" ? "How would you like to create your account?" : "How would you like to sign in?"}</h1>
-        <div className="authcenter__buttons">
-          <ArcButton text="Use Email & Password" icon={<MdEdit />} variant="filled" fullWidth dataAttrs={{ autofocus: true }} onClick={() => navigate(routes.authPassword(intent), { state: location.state })} />
-          <ArcButton text="Scan a QR Code" icon={<MdQrCode2 />} fullWidth onClick={() => navigate(routes.authQr(intent), { state: location.state })} />
-        </div>
-        <div><BackButton /></div>
-      </div>
+    <div className="authfield">
+      <label className="sr-only" htmlFor={input.id}>{label}</label>
+      <span className="authfield__icon" aria-hidden="true">{icon}</span>
+      <input className="mfield" {...input} />
+      {end}
     </div>
   );
 }
+
+const TABS = [
+  { id: "login", label: "Log In" },
+  { id: "register", label: "Sign Up" },
+] as const;
 
 /** Whole seconds left until `until` (ms epoch), ticking once a second; 0 when there is nothing to wait for. */
 function useCountdown(until: number | null): number {
@@ -119,8 +77,8 @@ function useCountdown(until: number | null): number {
   return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
 }
 
-/** PasswordSignInScreen.kt — email + password (+ display name when creating). Same validation rules as the TV. */
-export function PasswordSignInScreen() {
+/** Log In and Sign Up on one page: email + password (+ display name when creating), or a QR code for a phone. Same validation rules as the TV. */
+export function SignInScreen() {
   const { intent: raw } = useParams();
   const [mode, setMode] = useState<"login" | "register">(intentOf(raw));
   const login = useAuth((s) => s.loginWithPassword);
@@ -137,12 +95,17 @@ export function PasswordSignInScreen() {
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const waitLeft = useCountdown(waitUntil);
   const isRegister = mode === "register";
+  const location = useLocation();
+  const wide = useWideScreen();
+  const notice = useAuth((s) => s.notice);
+  const clearNotice = useAuth((s) => s.clearNotice);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (waitLeft > 0) return;
     const problem = (isRegister ? validateDisplayName(displayName) : null) ?? validateCredentials(email, password);
     if (problem) return setError(problem);
+    clearNotice();
     setBusy(true);
     setError(null);
     try {
@@ -164,40 +127,59 @@ export function PasswordSignInScreen() {
     }
   };
 
+  useEffect(() => {
+    document.title = `${isRegister ? "Sign up" : "Log in"} · Arc TV`;
+  }, [isRegister]);
+
+  const about = { "aria-invalid": error ? true : undefined, "aria-describedby": error ? "auth-error" : undefined };
   return (
     <div className="authpane">
-      <form className="authcenter__col authform" onSubmit={submit} noValidate>
-        <h1 className="t-headline-sm" style={{ margin: 0 }}>{isRegister ? "Create Your Account" : "Log In"}</h1>
-        <label className="sr-only" htmlFor="email">Email</label>
-        <input id="email" className="mfield" aria-invalid={error ? true : undefined} aria-describedby={error ? "auth-error" : undefined} type="email" inputMode="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} data-autofocus="true" autoCapitalize="none" spellCheck={false} />
+      {notice ? <p className="authstart__notice" role="status">{notice}</p> : null}
+      <div className="authpane__head">
+        <h1>{isRegister ? "Create your account" : "Welcome back"}</h1>
+        <p>{isRegister ? "One account for all your screens" : "Log in to pick up where you left off"}</p>
+      </div>
+      <SlideTabs className="stabs--auth" label="Log in or sign up" options={TABS} value={mode} onChange={(next) => { setMode(next); setError(null); }} />
+      <form className="authform" onSubmit={submit} noValidate>
+        <Field id="email" label="Email" icon={<MdMail />} {...about} type="email" inputMode="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} data-autofocus="true" autoCapitalize="none" spellCheck={false} />
         {isRegister ? (
           <>
-            <label className="sr-only" htmlFor="name">Display name</label>
-            <input id="name" className="mfield" type="text" autoComplete="nickname" required aria-required="true" maxLength={DISPLAY_NAME_MAX} aria-invalid={error ? true : undefined} aria-describedby="name-hint" placeholder="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-            <p id="name-hint" className="t-label-sm c-text-3" style={{ margin: "-4px 0 0" }}>This is also the name of your first profile.</p>
+            <Field id="name" label="Display name" icon={<MdPerson />} type="text" autoComplete="nickname" required aria-required="true" maxLength={DISPLAY_NAME_MAX} aria-invalid={error ? true : undefined} aria-describedby="name-hint" placeholder="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <p id="name-hint" className="authform__hint">This is also the name of your first profile.</p>
           </>
         ) : null}
-        <label className="sr-only" htmlFor="password">Password</label>
-        <input id="password" className="mfield" aria-invalid={error ? true : undefined} aria-describedby={error ? "auth-error" : undefined} type={visible ? "text" : "password"} autoComplete={isRegister ? "new-password" : "current-password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <div>
-          <ArcButton text={visible ? "Hide Password" : "Show Password"} icon={visible ? <MdVisibilityOff /> : <MdVisibility />} compact onClick={() => setVisible((v) => !v)} />
-        </div>
-        {error ? <p id="auth-error" className="c-coral t-body-md" role="alert" style={{ margin: 0, textAlign: "center" }}>{error}</p> : null}
+        <Field
+          id="password"
+          label="Password"
+          icon={<MdLock />}
+          {...about}
+          type={visible ? "text" : "password"}
+          autoComplete={isRegister ? "new-password" : "current-password"}
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          end={
+            <button type="button" className="authfield__eye" aria-label={visible ? "Hide password" : "Show password"} title={visible ? "Hide" : "Show"} onClick={() => setVisible((v) => !v)}>
+              {visible ? <MdVisibilityOff /> : <MdVisibility />}
+            </button>
+          }
+        />
+        {isRegister ? null : <Link className="authform__link" to={routes.forgotPassword}>Forgot your password?</Link>}
+        {error ? <p id="auth-error" className="authform__error" role="alert">{error}</p> : null}
         {waitLeft > 0 ? (
-          <p className="c-coral t-body-md" role="alert" style={{ margin: 0, textAlign: "center" }}>
+          <p className="authform__error" role="alert">
             Too many sign-in attempts right now — ArcTV only accepts a few a minute, shared by everyone using this site. You can try again in {waitLeft} s.
           </p>
         ) : null}
-        <ArcButton text={waitLeft > 0 ? `Try again in ${waitLeft} s` : isRegister ? "Create Account" : "Log In"} icon={isRegister ? <MdAdd /> : <MdPerson />} variant="filled" fullWidth type="submit" disabled={busy || waitLeft > 0} />
-        {busy ? <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "center" }}><Spinner small /><span className="c-text-2 t-body-md">{isRegister ? "Creating account…" : "Signing in…"}</span></div> : null}
+        <ArcButton text={waitLeft > 0 ? `Try again in ${waitLeft} s` : busy ? (isRegister ? "Creating account…" : "Signing in…") : isRegister ? "Create Account" : "Log In"} icon={busy ? <Spinner small /> : null} variant="white" fullWidth type="submit" disabled={busy || waitLeft > 0} />
         {isRegister ? (
-          <p className="t-body-sm c-text-3" style={{ margin: 0, textAlign: "center" }}>
+          <p className="authform__hint authform__hint--center">
             How we handle your data: <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">Privacy Policy</a>
           </p>
         ) : null}
-        {!isRegister ? <ArcButton text="Forgot your password?" icon={<MdLock />} compact onClick={() => navigate(routes.forgotPassword)} /> : null}
-        <ArcButton text={isRegister ? "Already have an account? Log in" : "New here? Create an account"} icon={<MdChevronRight />} compact onClick={() => { setMode(isRegister ? "login" : "register"); setError(null); }} />
-        <div><BackButton /></div>
+        <div className="authform__or" aria-hidden="true">or</div>
+        {/* The code is only made when asked for: each one counts toward the few sign-ins a minute the service accepts. */}
+        <ArcButton text={wide ? "Use your phone" : "Scan a QR code"} icon={<MdQrCode2 />} fullWidth onClick={() => { clearNotice(); navigate(routes.authQr(mode), { state: location.state }); }} />
       </form>
     </div>
   );
@@ -214,6 +196,8 @@ const MAX_CONSECUTIVE_FAILURES = 4;
 export function QrSignInScreen() {
   const { intent: raw } = useParams();
   const intent = intentOf(raw);
+  const navigate = useNavigate();
+  const location = useLocation();
   const completeQr = useAuth((s) => s.completeQr);
   const afterAuth = useAfterAuth();
   const [state, setState] = useState<{ kind: "loading" } | { kind: "ready"; activationUrl: string; qr: string } | { kind: "error"; message: string }>({ kind: "loading" });
@@ -267,18 +251,23 @@ export function QrSignInScreen() {
 
   return (
     <div className="authpane">
-      {state.kind === "loading" ? <Spinner /> : null}
+      {state.kind === "loading" ? <div className="authqr authqr--wait"><Spinner /></div> : null}
       {state.kind === "error" ? <FullScreenError message={state.message} onRetry={() => void start()} /> : null}
       {state.kind === "ready" ? (
-        <div className="authcenter__col">
-          <h1 className="t-headline-sm" style={{ margin: 0 }}>{intent === "register" ? "Scan to create your account" : "Scan to sign in"}</h1>
+        <>
+          <div className="authpane__head">
+            <h1>{intent === "register" ? "Scan to create your account" : "Scan to sign in"}</h1>
+            <p>Point your phone&rsquo;s camera at the code. This page carries on by itself.</p>
+          </div>
           <img className="qr" src={state.qr} alt={`QR code that opens ${state.activationUrl}`} width={280} height={280} />
-          <a className="t-body-md c-text-2" href={state.activationUrl} target="_blank" rel="noopener noreferrer" style={{ wordBreak: "break-all" }}>{state.activationUrl}</a>
-          <p className="t-label-sm c-text-3" style={{ margin: 0, maxWidth: 420 }}>Scan with your phone, or open this link. This code refreshes automatically if it expires.</p>
-          {degraded ? <p className="t-label-sm c-text-3" style={{ display: "flex", gap: 8, alignItems: "center", margin: 0 }} role="status"><MdWifiOff aria-hidden="true" /> Can't reach the server right now — still trying…</p> : null}
-        </div>
+          <p className="authform__hint authform__hint--center">
+            Or open <a href={state.activationUrl} target="_blank" rel="noopener noreferrer">{state.activationUrl}</a>
+          </p>
+          <p className="authform__hint authform__hint--center">The code refreshes by itself if it expires.</p>
+          {degraded ? <p className="authform__hint authform__hint--center" role="status"><MdWifiOff aria-hidden="true" /> Can&rsquo;t reach the server. Still trying…</p> : null}
+        </>
       ) : null}
-      <div style={{ marginTop: 16 }}><BackButton /></div>
+      <ArcButton text="Use email and password" icon={<MdArrowBack />} fullWidth onClick={() => navigate(routes.authPassword(intent), { state: location.state })} />
     </div>
   );
 }
@@ -338,9 +327,9 @@ export function ForgotPasswordScreen() {
   if (sent) {
     return (
       <div className="authpane">
-        <div className="authcenter__col authform">
-          <h1 className="t-headline-sm" style={{ margin: 0 }}>Check your email</h1>
-          <p className="t-body-md c-text-2" role="status" style={{ margin: 0 }}>
+        <div className="authform">
+          <h1>Check your email</h1>
+          <p className="authform__lead" role="status">
             If {email.trim()} has an Arc TV account, we&rsquo;ve sent it a link to choose a new password. The link works once, for 1 hour. If you don&rsquo;t see it, check your spam folder.
           </p>
           <div>{toLogIn}</div>
@@ -350,13 +339,12 @@ export function ForgotPasswordScreen() {
   }
   return (
     <div className="authpane">
-      <form className="authcenter__col authform" onSubmit={submit} noValidate>
-        <h1 className="t-headline-sm" style={{ margin: 0 }}>Reset your password</h1>
-        <p className="t-body-md c-text-2" style={{ margin: 0 }}>Enter your account&rsquo;s email and we&rsquo;ll send you a link to choose a new password.</p>
-        <label className="sr-only" htmlFor="forgot-email">Email</label>
-        <input id="forgot-email" className="mfield" type="email" inputMode="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "forgot-error" : undefined} data-autofocus="true" autoCapitalize="none" spellCheck={false} />
-        {error ? <p id="forgot-error" className="c-coral t-body-md" role="alert" style={{ margin: 0, textAlign: "center" }}>{error}</p> : null}
-        <ArcButton text={busy ? "Sending…" : "Send reset link"} icon={<MdMail />} variant="filled" fullWidth type="submit" disabled={busy} />
+      <form className="authform" onSubmit={submit} noValidate>
+        <h1>Reset your password</h1>
+        <p className="authform__lead">Enter your account&rsquo;s email and we&rsquo;ll send you a link to choose a new password.</p>
+        <Field id="forgot-email" label="Email" icon={<MdMail />} type="email" inputMode="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "forgot-error" : undefined} data-autofocus="true" autoCapitalize="none" spellCheck={false} />
+        {error ? <p id="forgot-error" className="authform__error" role="alert">{error}</p> : null}
+        <ArcButton text={busy ? "Sending…" : "Send reset link"} icon={<MdMail />} variant="white" fullWidth type="submit" disabled={busy} />
         <div>{toLogIn}</div>
       </form>
     </div>
@@ -401,13 +389,13 @@ export function ResetPasswordScreen() {
     }
   };
 
-  const toLogIn = <ArcButton text="Log in" icon={<MdPerson />} variant="filled" fullWidth onClick={() => navigate(routes.authPassword("login"))} />;
+  const toLogIn = <ArcButton text="Log in" icon={<MdPerson />} variant="white" fullWidth onClick={() => navigate(routes.authPassword("login"))} />;
   if (done) {
     return (
       <div className="authpane">
-        <div className="authcenter__col authform">
-          <h1 className="t-headline-sm" style={{ margin: 0 }}>Password changed</h1>
-          <p className="t-body-md c-text-2" role="status" style={{ margin: 0 }}>For your security, every device has been signed out. Log in with your new password.</p>
+        <div className="authform">
+          <h1>Password changed</h1>
+          <p className="authform__lead" role="status">For your security, every device has been signed out. Log in with your new password.</p>
           {toLogIn}
         </div>
       </div>
@@ -416,28 +404,26 @@ export function ResetPasswordScreen() {
   if (!token) {
     return (
       <div className="authpane">
-        <div className="authcenter__col authform">
-          <h1 className="t-headline-sm" style={{ margin: 0 }}>This link isn&rsquo;t complete</h1>
-          <p className="t-body-md c-text-2" style={{ margin: 0 }}>Open the link from the email again, or ask for a new one.</p>
-          <ArcButton text="Ask for a new link" icon={<MdMail />} variant="filled" fullWidth onClick={() => navigate(routes.forgotPassword)} />
+        <div className="authform">
+          <h1>This link isn&rsquo;t complete</h1>
+          <p className="authform__lead">Open the link from the email again, or ask for a new one.</p>
+          <ArcButton text="Ask for a new link" icon={<MdMail />} variant="white" fullWidth onClick={() => navigate(routes.forgotPassword)} />
         </div>
       </div>
     );
   }
   return (
     <div className="authpane">
-      <form className="authcenter__col authform" onSubmit={submit} noValidate>
-        <h1 className="t-headline-sm" style={{ margin: 0 }}>Choose a new password</h1>
-        <label className="sr-only" htmlFor="reset-password">New password</label>
-        <input id="reset-password" className="mfield" type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "reset-error" : undefined} data-autofocus="true" />
-        <label className="sr-only" htmlFor="reset-again">New password again</label>
-        <input id="reset-again" className="mfield" type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password again" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "reset-error" : undefined} />
+      <form className="authform" onSubmit={submit} noValidate>
+        <h1>Choose a new password</h1>
+        <Field id="reset-password" label="New password" icon={<MdLock />} type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "reset-error" : undefined} data-autofocus="true" />
+        <Field id="reset-again" label="New password again" icon={<MdLock />} type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password again" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "reset-error" : undefined} />
         <div>
           <ArcButton text={visible ? "Hide Password" : "Show Password"} icon={visible ? <MdVisibilityOff /> : <MdVisibility />} compact onClick={() => setVisible((v) => !v)} />
         </div>
-        {error ? <p id="reset-error" className="c-coral t-body-md" role="alert" style={{ margin: 0, textAlign: "center" }}>{error}</p> : null}
+        {error ? <p id="reset-error" className="authform__error" role="alert">{error}</p> : null}
         {error && /expired|invalid/i.test(error) ? <ArcButton text="Ask for a new link" icon={<MdMail />} compact onClick={() => navigate(routes.forgotPassword)} /> : null}
-        <ArcButton text={busy ? "Saving…" : "Save new password"} icon={<MdLock />} variant="filled" fullWidth type="submit" disabled={busy} />
+        <ArcButton text={busy ? "Saving…" : "Save new password"} icon={<MdLock />} variant="white" fullWidth type="submit" disabled={busy} />
       </form>
     </div>
   );
@@ -479,30 +465,27 @@ export function ChangePasswordScreen() {
   if (done) {
     return (
       <div className="authpane">
-        <div className="authcenter__col authform">
-          <h1 className="t-headline-sm" style={{ margin: 0 }}>Password changed</h1>
-          <p className="t-body-md c-text-2" role="status" style={{ margin: 0 }}>Your other devices have been signed out. You&rsquo;re still signed in here, and you can close this tab.</p>
-          <ArcButton text="Go to Arc TV" icon={<MdChevronRight />} variant="filled" fullWidth onClick={() => navigate("/")} />
+        <div className="authform">
+          <h1>Password changed</h1>
+          <p className="authform__lead" role="status">Your other devices have been signed out. You&rsquo;re still signed in here, and you can close this tab.</p>
+          <ArcButton text="Go to Arc TV" icon={<MdChevronRight />} variant="white" fullWidth onClick={() => navigate("/")} />
         </div>
       </div>
     );
   }
   return (
     <div className="authpane">
-      <form className="authcenter__col authform" onSubmit={submit} noValidate>
-        <h1 className="t-headline-sm" style={{ margin: 0 }}>Change your password</h1>
-        <label className="sr-only" htmlFor="pw-current">Current password</label>
-        <input id="pw-current" className="mfield" type={visible ? "text" : "password"} autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} data-autofocus="true" />
-        <label className="sr-only" htmlFor="pw-new">New password</label>
-        <input id="pw-new" className="mfield" type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password (at least 8 characters)" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} />
-        <label className="sr-only" htmlFor="pw-again">New password again</label>
-        <input id="pw-again" className="mfield" type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password again" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} />
+      <form className="authform" onSubmit={submit} noValidate>
+        <h1>Change your password</h1>
+        <Field id="pw-current" label="Current password" icon={<MdLock />} type={visible ? "text" : "password"} autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} data-autofocus="true" />
+        <Field id="pw-new" label="New password" icon={<MdLock />} type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password (at least 8 characters)" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} />
+        <Field id="pw-again" label="New password again" icon={<MdLock />} type={visible ? "text" : "password"} autoComplete="new-password" placeholder="New password again" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "pw-error" : undefined} />
         <div>
           <ArcButton text={visible ? "Hide Passwords" : "Show Passwords"} icon={visible ? <MdVisibilityOff /> : <MdVisibility />} compact onClick={() => setVisible((v) => !v)} />
         </div>
-        {error ? <p id="pw-error" className="c-coral t-body-md" role="alert" style={{ margin: 0, textAlign: "center" }}>{error}</p> : null}
-        <ArcButton text={busy ? "Saving…" : "Save new password"} icon={<MdLock />} variant="filled" fullWidth type="submit" disabled={busy} />
-        <p className="t-label-sm c-text-3" style={{ margin: 0 }}>Your other devices will be signed out. Forgot your current password? Sign out and choose &ldquo;Forgot your password?&rdquo;.</p>
+        {error ? <p id="pw-error" className="authform__error" role="alert">{error}</p> : null}
+        <ArcButton text={busy ? "Saving…" : "Save new password"} icon={<MdLock />} variant="white" fullWidth type="submit" disabled={busy} />
+        <p className="authform__hint authform__hint--center">Your other devices will be signed out. Forgot your current password? Sign out and choose &ldquo;Forgot your password?&rdquo;.</p>
       </form>
     </div>
   );
