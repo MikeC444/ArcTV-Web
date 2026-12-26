@@ -125,8 +125,8 @@ function RecommendationsContent() {
         <h3 id="recs-how" className="t-title-md recs__h">How it works</h3>
         <ol className="recs__steps">
           <li><strong>It learns your taste.</strong> Every movie or show you like, finish or save adds points toward the genres, directors and cast you enjoy. A Like counts most, and Not for me counts against.</li>
-          <li><strong>It scores what is on offer.</strong> Titles from your Home rows are compared with your taste, mostly on genre, then on director and cast. Titles you have already finished, rated or are watching are left out.</li>
-          <li><strong>It shows a spread.</strong> Your strongest matches stay, and the rest of the row follows your mix of tastes, so a smaller taste still gets its share.</li>
+          <li><strong>It looks for more like them.</strong> It starts from what is most like the titles you enjoy, and adds titles from your Home rows. How close they are counts most, then genre, director, cast and rating. Titles you have already finished, rated or are watching are left out.</li>
+          <li><strong>It shows a spread.</strong> Your strongest matches stay, and the rest of the row follows your mix of tastes, movies and shows alike, so a smaller taste still gets its share.</li>
           <li><strong>It changes when you refresh.</strong> Most of the row is different next time, and no single title of yours can explain too many picks.</li>
           <li><strong>It explains itself.</strong> The line under most picks names the title behind it. A few say "More from directors you enjoy" instead, and with no real match no reason is shown.</li>
         </ol>

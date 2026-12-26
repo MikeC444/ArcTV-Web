@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activeProviders } from "../domain/registry";
-import { MAX_RESULTS, PICKED_ROW_ID, PICKED_ROW_TITLE, POPULAR_ROW_TITLE } from "../domain/recommend/config";
+import { withoutBlocked } from "../domain/blockedGenres";
+import { MAX_RESULTS, MIN_INTERACTIONS_FOR_PERSONALISATION, PICKED_ROW_ID, PICKED_ROW_TITLE, POPULAR_ROW_TITLE, RELATED_ENOUGH, RELATED_WAIT_MS } from "../domain/recommend/config";
 import { recommend, type Candidate, type EngineResult, type MovieRef } from "../domain/recommend/engine";
 import { loadFeaturesCached } from "../domain/recommend/featureCache";
+import { relatedSeeds } from "../domain/recommend/related";
 import { collectInteractions, signatureOf, type InteractionInput } from "../domain/recommend/signals";
 import type { Content, HomeSection } from "../domain/types";
+import { distinctBy } from "../lib/format";
 import { useAuth } from "./auth";
+import { useBlockedSet } from "./blockedGenres";
 import { useContinueWatching } from "./continueWatching";
 import { useFeedback } from "./feedback";
 import { useMyList, type SavedListItem } from "./myList";
@@ -13,6 +17,8 @@ import { usePickedDismissed } from "./pickedDismissed";
 import { useHasPlus } from "./plusAccess";
 import { readJson, userKey, writeJson } from "./persist";
 import { activeProfileId } from "./profile";
+import { loadRelated } from "./related";
+import { fromListed } from "./serviceGroups";
 
 /** What the profile's stored data says, as engine inputs. Rebuilt from the current stores every time, so edits and removals are always reflected. */
 export function interactionInputs(list: SavedListItem[], feedback: Record<string, { value: "like" | "dislike"; title: string }>): InteractionInput[] {
@@ -70,17 +76,19 @@ export const rememberShown = (userId: string, profileId: string, ids: string[]):
 interface CacheEntry {
   signature: string;
   poolKey: string;
-  result: EngineResult;
+  result: PickedResult;
 }
+/** The engine's answer, with the titles in it that are in none of the Home rows. */
+export type PickedResult = EngineResult & { extra?: Content[] };
 const resultCache = new Map<string, CacheEntry>();
 const cacheKey = (userId: string, profileId: string) => `${userId}|${profileId}`;
 
 /** A cached result is only reused while the profile's preference data and the candidate pool are unchanged. */
-export function cachedResult(userId: string, profileId: string, signature: string, poolKey: string): EngineResult | null {
+export function cachedResult(userId: string, profileId: string, signature: string, poolKey: string): PickedResult | null {
   const hit = resultCache.get(cacheKey(userId, profileId));
   return hit && hit.signature === signature && hit.poolKey === poolKey ? hit.result : null;
 }
-export const storeResult = (userId: string, profileId: string, signature: string, poolKey: string, result: EngineResult): void => {
+export const storeResult = (userId: string, profileId: string, signature: string, poolKey: string, result: PickedResult): void => {
   resultCache.set(cacheKey(userId, profileId), { signature, poolKey, result });
 };
 export const clearRecommendationCache = (): void => {
@@ -88,7 +96,7 @@ export const clearRecommendationCache = (): void => {
   previousShownMemo.clear();
 };
 
-const toCandidate = (c: Content): Candidate => ({ id: c.id, title: c.title, providerId: c.providerId, genres: c.genres.map((g) => g.name), rating: c.rating, type: c.type });
+const toCandidate = (c: Content): Candidate => ({ id: c.id, title: c.title, providerId: c.providerId, genres: c.genres.map((g) => g.name), rating: c.rating, year: c.year, type: c.type });
 
 /** Looks a movie's or TV show's features up through the addon that listed it (one bounded, cached request). */
 async function fetchFeatures(ref: MovieRef) {
@@ -114,7 +122,8 @@ export function usePickedForYou(pool: Content[] | undefined): PickedForYou {
   const feedback = useFeedback((s) => s.entries);
   const continueWatching = useContinueWatching((s) => s.items);
   const dismissed = usePickedDismissed((s) => s.ids);
-  const [result, setResult] = useState<EngineResult | null>(null);
+  const [result, setResult] = useState<PickedResult | null>(null);
+  const blocked = useBlockedSet();
   const generation = useRef(0);
 
   const movies = useMemo(() => pool ?? [], [pool]); // movies and TV shows alike
@@ -129,7 +138,8 @@ export function usePickedForYou(pool: Content[] | undefined): PickedForYou {
       return;
     }
     const profileId = activeProfileId(userId);
-    const hit = cachedResult(userId, profileId, signature + "#" + [...excludeIds].sort().join(","), poolKey);
+    const state = [signature, [...excludeIds].sort().join(","), [...blocked].sort().join(",")].join("#");
+    const hit = cachedResult(userId, profileId, state, poolKey);
     if (hit) {
       setResult(hit);
       return;
@@ -138,27 +148,37 @@ export function usePickedForYou(pool: Content[] | undefined): PickedForYou {
     const refs = new Map<string, MovieRef>();
     for (const [id, entry] of Object.entries(feedback)) refs.set(id, { id, providerId: entry.providerId, type: entry.contentType });
     for (const i of list) refs.set(i.id, { id: i.id, providerId: i.providerId, type: i.type });
-    void recommend({
-      interactions,
-      excludeIds,
-      pool: movies.map(toCandidate),
-      seed: PAGE_SEED,
-      previousShown: previousShown(userId, profileId),
-      interactionRefs: refs,
-      loadFeatures: (r, limit) => loadFeaturesCached(r, limit, fetchFeatures),
-    })
+    void (async (): Promise<PickedResult> => {
+      const seeds = interactions.length < MIN_INTERACTIONS_FOR_PERSONALISATION ? [] : relatedSeeds(interactions, PAGE_SEED);
+      const lists = await loadRelated(seeds.map(({ id }) => ({ id, type: refs.get(id)?.type ?? "MOVIE" })), RELATED_WAIT_MS, RELATED_ENOUGH);
+      const provider = activeProviders().find((p) => typeof p.getFeatures === "function") ?? activeProviders()[0];
+      const listed = new Set(movies.map((m) => m.id));
+      const extra = provider ? withoutBlocked(distinctBy([...lists.values()].flat(), (t) => t.imdbId).filter((t) => !listed.has(t.imdbId)).map((t) => fromListed(t, provider.id)), blocked) : [];
+      const result = await recommend({
+        interactions,
+        excludeIds,
+        pool: [...movies, ...extra].map(toCandidate),
+        seed: PAGE_SEED,
+        previousShown: previousShown(userId, profileId),
+        interactionRefs: refs,
+        related: new Map([...lists].map(([id, items]) => [id, items.map((t) => t.imdbId)])),
+        loadFeatures: (r, limit) => loadFeaturesCached(r, limit, fetchFeatures),
+      });
+      const chosen = new Set(result.items.map((i) => i.id));
+      return { ...result, extra: extra.filter((c) => chosen.has(c.id)) };
+    })()
       .then((res) => {
         if (gen !== generation.current) return;
-        storeResult(userId, profileId, signature + "#" + [...excludeIds].sort().join(","), poolKey, res);
+        storeResult(userId, profileId, state, poolKey, res);
         if (res.mode === "personal") rememberShown(userId, profileId, res.items.map((i) => i.id));
         setResult(res);
       })
       .catch(() => gen === generation.current && setResult(null));
-  }, [hasPlus, userId, movies, signature, poolKey, interactions, excludeIds, list, feedback]);
+  }, [hasPlus, userId, movies, signature, poolKey, interactions, excludeIds, list, feedback, blocked]);
 
   return useMemo<PickedForYou>(() => {
     if (!result || result.items.length === 0) return { section: null, mode: null };
-    const byId = new Map(movies.map((m) => [m.id, m]));
+    const byId = new Map([...(result.extra ?? []), ...movies].map((m) => [m.id, m]));
     const items: Content[] = [];
     for (const pick of result.items) {
       const movie = byId.get(pick.id);

@@ -20,6 +20,28 @@ export const CATEGORY_WEIGHTS = {
   cast: 0.15,
 } as const;
 
+/**
+ * The ranking score: how close a title is to the profile's own ("More like this", related.ts), its taste (the similarity above), and how well it is rated.
+ * Without any "More like this" lists only taste and rating count.
+ */
+export const SCORE_WEIGHTS = { related: 0.6, taste: 0.4, quality: 0.4 } as const;
+/** How many of the profile's own titles are asked "what is like it", and how long the row waits for the answers. */
+export const RELATED_LIKED = 12;
+export const RELATED_DISLIKED = 3;
+export const RELATED_WAIT_MS = 4500;
+/** With this many of them kept from before it does not wait: the others are there next time. */
+export const RELATED_ENOUGH = 5;
+/** The last of a list counts this much, the first 1. */
+export const RELATED_LAST_PLACE = 0.3;
+/** Being the closest to one liked title is worth this much; being like more of them brings it to 1. */
+export const RELATED_CLOSEST_COUNTS = 0.7;
+/** How many of the shortlist (see below) may come from those lists. */
+export const SHORTLIST_RELATED = 45;
+/** Rated below this a title is not picked. */
+export const MIN_RATING = 5.5;
+/** A series for someone who only likes films (or the other way round) counts this much, so it only fills up a row. */
+export const OTHER_TYPE_WEIGHT = 0.4;
+
 export const MAX_RESULTS = 20;
 
 /**
@@ -36,8 +58,10 @@ export const ROTATION_REPEAT_WEIGHT = 0.15;
 export const SHORTLIST_GENRE_BUDGET = 36;
 export const SHORTLIST_GENRE_MIN = 4;
 
-/** Diversity step (applied after scoring, separate from it): one movie of the profile's can be the stated reason for at most this many picks, and the shortlist is drawn from across the whole list. */
+/** Diversity step (applied after scoring, separate from it): one movie of the profile's can be the stated reason for at most this many picks (more when there are few titles to name, see `picksPerSource`), and the shortlist is drawn from across the whole list. */
 export const MAX_PICKS_PER_SOURCE = 3;
+/** With only a few titles of the profile's to name, each may explain more picks: otherwise the reason would often be one that fits less well. */
+export const picksPerSource = (titles: number): number => Math.max(MAX_PICKS_PER_SOURCE, Math.ceil((1.5 * MAX_RESULTS) / Math.max(1, titles)));
 /** Shortlist: this many by overall genre match, the rest taken round-robin from the best matches of each of the profile's own movies. */
 export const SHORTLIST_BY_SCORE = 20;
 /** How many of the profile's own movies take a turn in the round-robin (strongest signals first). */

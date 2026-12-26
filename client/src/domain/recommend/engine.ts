@@ -1,7 +1,23 @@
-import { CANDIDATE_DETAIL_FETCH_LIMIT, CATEGORY_WEIGHTS, INTERACTION_DETAIL_FETCH_LIMIT, MAX_RESULTS, MIN_INTERACTIONS_FOR_PERSONALISATION, SHORTLIST_BY_SCORE, SHORTLIST_GENRE_BUDGET, SHORTLIST_GENRE_MIN, SHORTLIST_SOURCE_MOVIES } from "./config";
+import {
+  CANDIDATE_DETAIL_FETCH_LIMIT,
+  CATEGORY_WEIGHTS,
+  INTERACTION_DETAIL_FETCH_LIMIT,
+  MAX_RESULTS,
+  MIN_INTERACTIONS_FOR_PERSONALISATION,
+  MIN_RATING,
+  OTHER_TYPE_WEIGHT,
+  picksPerSource,
+  SCORE_WEIGHTS,
+  SHORTLIST_BY_SCORE,
+  SHORTLIST_GENRE_BUDGET,
+  SHORTLIST_GENRE_MIN,
+  SHORTLIST_RELATED,
+  SHORTLIST_SOURCE_MOVIES,
+} from "./config";
 import type { ContentType } from "../types";
 import { diversify } from "./diversity";
 import { rankSources, reasonFor, type Source } from "./explain";
+import { closenessOf, type Related } from "./related";
 import { compose } from "./rotation";
 import { primaryGenre, tasteShares } from "./taste";
 import { type Features } from "./features";
@@ -16,6 +32,7 @@ export interface Candidate {
   providerId?: string | null;
   genres: string[];
   rating?: number | null;
+  year?: number | null;
   /** Movie or TV show, so its details are looked up the right way. Missing means a movie. */
   type?: ContentType;
 }
@@ -38,6 +55,8 @@ export interface EngineInput {
   /** providerId for each of the profile's own movies, so their metadata can be looked up. */
   interactionRefs: ReadonlyMap<string, MovieRef>;
   loadFeatures: FeatureLoader;
+  /** What is most like the profile's own titles, for those it could be had for. The titles in it are candidates when they are in `pool`. */
+  related?: Related;
   /** When set, a refresh swaps most of the row (see rotation.ts): the strongest picks stay, the rest are drawn with this seed. Absent = fully deterministic. */
   seed?: number;
   /** Ids shown by the previous page load; they are less likely to be drawn again. */
@@ -67,9 +86,19 @@ function eligible(pool: Candidate[], excludeIds: ReadonlySet<string>): Candidate
   return out;
 }
 
+/** Without the titles that are not out yet or badly rated. No rating at all means the same as not out, unless the addon simply gives none. */
+function worthwhile(pool: Candidate[], now = new Date()): Candidate[] {
+  const year = now.getFullYear();
+  const rates = pool.filter((c) => c.rating).length > pool.length / 2;
+  return pool.filter((c) => (c.year ?? 0) <= year && (c.rating ? c.rating >= MIN_RATING : !rates));
+}
+
+/** -1 … 1 for ratings from 5 to 9; 0 without one. */
+const quality = (rating: number | null | undefined): number => (rating ? Math.max(-1, Math.min(1, (rating - 7) / 2)) : 0);
+
 /** Cold start / nothing scorable: the best-rated eligible movies, plainly labelled as popular, never as personalised. */
 export function popularFallback(pool: Candidate[], excludeIds: ReadonlySet<string>): EngineResult {
-  const items = eligible(pool, excludeIds)
+  const items = worthwhile(eligible(pool, excludeIds))
     .sort(byRatingThenId)
     .slice(0, MAX_RESULTS)
     .map((c) => ({ id: c.id, score: null, reason: null }));
@@ -79,14 +108,14 @@ export function popularFallback(pool: Candidate[], excludeIds: ReadonlySet<strin
 /**
  * Ranking in four plain steps:
  *  1. look up the profile's own movies' features and turn the stored signals into genre / director / cast preference vectors;
- *  2. shortlist the eligible candidates from their catalogue genres alone: some by overall genre match, the rest round-robin over each of the
+ *  2. shortlist the eligible candidates: first those most like the profile's own titles (`related.ts`), then from their catalogue genres alone: some by overall genre match, the rest round-robin over each of the
  *     profile's own movies (so every taste in the list is represented), within a bounded size;
- *  3. fetch the shortlist's directors and cast (cached, bounded concurrency) and score each with the full weighted cosine;
+ *  3. fetch the shortlist's directors and cast (cached, bounded concurrency) and score each: how close it is to the profile's own titles, the full weighted cosine, and its rating;
  *  4. sort by score (ties: rating, then id), then the composition step (`rotation.ts`: the strongest picks stay, the other places follow the profile's genre split and, with a seed, are drawn so a refresh changes most of them), then the separate diversity step (`diversity.ts`) keeps the top 20 while stopping any one of the
  *     profile's movies from explaining more than MAX_PICKS_PER_SOURCE of them.
  */
 export async function recommend(input: EngineInput): Promise<EngineResult> {
-  const pool = eligible(input.pool, input.excludeIds);
+  const pool = worthwhile(eligible(input.pool, input.excludeIds));
   const signalled = input.interactions.filter((i) => i.weight !== 0);
   if (signalled.length < MIN_INTERACTIONS_FOR_PERSONALISATION || !signalled.some((i) => i.weight > 0)) return popularFallback(pool, input.excludeIds);
 
@@ -99,6 +128,14 @@ export async function recommend(input: EngineInput): Promise<EngineResult> {
   const preScored = pool
     .map((candidate) => ({ candidate, pre: scoreCandidate({ genres: normaliseGenres(candidate.genres), directors: [], cast: [] }, prefs, CATEGORY_WEIGHTS)?.score ?? -Infinity }))
     .sort((a, b) => b.pre - a.pre || byRatingThenId(a.candidate, b.candidate));
+  const typeOf = (c: { type?: ContentType } | undefined): ContentType => c?.type ?? "MOVIE";
+  const ownType = (id: string): ContentType => typeOf(input.interactionRefs.get(id));
+  const likedTypes = new Set(signalled.filter((i) => i.weight > 0).map((i) => ownType(i.id)));
+  const bucketOf = (candidate: Candidate, genres: readonly string[]): string | null => {
+    const genre = primaryGenre(genres, prefs);
+    return genre && `${typeOf(candidate)}|${genre}`;
+  };
+  const closeness = closenessOf(input.related ?? new Map<string, string[]>(), signalled);
   const picked = new Set<string>();
   const shortlist: Candidate[] = [];
   const take = (candidate: Candidate): void => {
@@ -106,14 +143,19 @@ export async function recommend(input: EngineInput): Promise<EngineResult> {
     picked.add(candidate.id);
     shortlist.push(candidate);
   };
+  pool
+    .filter((c) => (closeness.get(c.id)?.score ?? 0) > 0)
+    .sort((a, b) => closeness.get(b.id)!.score - closeness.get(a.id)!.score || byRatingThenId(a, b))
+    .slice(0, SHORTLIST_RELATED)
+    .forEach(take);
   preScored.slice(0, SHORTLIST_BY_SCORE).forEach((p) => take(p.candidate));
   // Every genre the profile likes gets candidates to score, in proportion to its share of the profile's taste, so a minority taste (say 25% of the
   // profile) isn't left with nothing to be picked from just because the biggest taste scores higher on genre alone.
-  const shares = tasteShares(signalled, ownFeatures, prefs);
-  for (const [genre, share] of [...shares.entries()].sort((a, b) => b[1] - a[1])) {
+  const shares = tasteShares(signalled, ownFeatures, prefs, ownType);
+  for (const [bucket, share] of [...shares.entries()].sort((a, b) => b[1] - a[1])) {
     const quota = Math.max(SHORTLIST_GENRE_MIN, Math.ceil(share * SHORTLIST_GENRE_BUDGET));
     preScored
-      .filter((p) => primaryGenre(normaliseGenres(p.candidate.genres), prefs) === genre)
+      .filter((p) => bucketOf(p.candidate, normaliseGenres(p.candidate.genres)) === bucket)
       .slice(0, quota)
       .forEach((p) => take(p.candidate));
   }
@@ -172,9 +214,16 @@ export async function recommend(input: EngineInput): Promise<EngineResult> {
     const fetched = details.get(candidate.id);
     const features: Features = { genres: fetched?.genres.length ? fetched.genres : normaliseGenres(candidate.genres), directors: fetched?.directors ?? [], cast: fetched?.cast ?? [] };
     const candidatePrefs = prefsFor(candidate.id);
-    const result = scoreCandidate(features, candidatePrefs);
-    if (!result) continue;
-    scored.push({ id: candidate.id, candidate, score: result.score, sources: result.score > 0 ? rankSources(features, candidatePrefs) : [], genre: primaryGenre(features.genres, prefs) });
+    const taste = scoreCandidate(features, candidatePrefs)?.score;
+    const near = closeness.get(candidate.id);
+    if (taste === undefined && !near) continue;
+    let score = closeness.size ? SCORE_WEIGHTS.related * (near?.score ?? 0) + SCORE_WEIGHTS.taste * (taste ?? 0) : (taste ?? 0);
+    // the rating only puts good picks in order: it never makes one of a title that is not to the profile's taste
+    if (score > 0) score = Math.max(0.001, score + SCORE_WEIGHTS.quality * score * quality(candidate.rating)) * (likedTypes.has(typeOf(candidate)) ? 1 : OTHER_TYPE_WEIGHT);
+    // the title it is like is the better reason; then the ones it shares genres and people with
+    const alike: Source[] = (near?.sources ?? []).filter((s) => s.id !== candidate.id).map((s) => ({ id: s.id, title: s.title, kind: s.kind, total: 1, director: 0 }));
+    const sources = score > 0 ? [...alike, ...rankSources(features, candidatePrefs).filter((s) => !alike.some((a) => a.id === s.id))] : [];
+    scored.push({ id: candidate.id, candidate, score, sources, genre: bucketOf(candidate, features.genres) });
   }
   if (scored.length === 0) return popularFallback(pool, input.excludeIds);
 
@@ -184,7 +233,7 @@ export async function recommend(input: EngineInput): Promise<EngineResult> {
   // when it has to skip one. Without a seed the order is fully deterministic.
   const composed = compose(scored, MAX_RESULTS, { shares, seed: input.seed, previous: input.previousShown });
   const ordered = [...composed, ...scored.filter((p) => !composed.includes(p))];
-  const items = diversify(ordered, MAX_RESULTS).map(({ pick, source }) => ({ id: pick.id, score: pick.score, reason: source ? reasonFor(source) : null }));
+  const items = diversify(ordered, MAX_RESULTS, picksPerSource(signalled.filter((i) => i.weight > 0).length)).map(({ pick, source }) => ({ id: pick.id, score: pick.score, reason: source ? reasonFor(source) : null }));
   return { mode: "personal", items };
 }
 
