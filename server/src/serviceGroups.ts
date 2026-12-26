@@ -47,7 +47,7 @@ export const GROUPED: Record<string, GroupedService> = {
     names: ["hbo max", "max"],
     home: "US",
     groups: {
-      originals: { TV_SHOW: { with_networks: "49", "vote_count.gte": "300" } },
+      originals: { TV_SHOW: { with_networks: "49", "vote_count.gte": "300", without_genres: "10762" } }, // not the children's programmes it once showed (Sesame Street)
       // DC, DC Entertainment, DC Films, DC Studios
       dc: { MOVIE: { with_companies: "429|9993|128064|184898" }, TV_SHOW: { with_companies: "429|9993|128064|184898" } },
     },
