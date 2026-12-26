@@ -8,8 +8,13 @@ import { effectiveBlockedSet, isKidsProfile } from "./blockedGenres";
 import { distinctBy } from "../lib/format";
 import { useAddonsReady, withWatched } from "./hooks";
 import { fetchTrailerId } from "./trailer";
+import { fromListed, type GroupTitle } from "./serviceGroups";
+import { closestByGenre } from "../domain/similar";
 import { mergeCast, type TmdbCastEntry } from "../domain/castMerge";
 import { consumeDetailPreview } from "./pendingDetail";
+
+const MOST_SIMILAR = 15;
+const ENOUGH_SIMILAR = 6;
 
 /** DetailViewModel.kt */
 export type DetailState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "success"; content: Content; similar: Content[] };
@@ -79,15 +84,19 @@ export function useDetail(providerId: string, type: ContentType, id: string, wat
           .catch(() => !cancelled && setReleaseDate({ kind: "notFound" }));
       } else setReleaseDate({ kind: "notFound" });
 
-      // "You may also like": other titles from the same addon, preferring shared genres.
+      // "More like this": TMDB's recommendations, by way of our server. Too few (or none, without its key): completed with the addon's own titles that share the most genres.
+      const allowed = (list: Content[]) => withoutBlocked(distinctBy(list, (c) => c.id).filter((c) => c.id !== detail.id), effectiveBlockedSet());
+      const recommended = /^tt\d+$/.test(detail.id)
+        ? await api<{ items: GroupTitle[] }>(`/similar?imdbId=${detail.id}&type=${detail.type}`).then((r) => allowed(r.items.map((t) => fromListed(t, provider.id))), () => [])
+        : [];
+      if (cancelled) return;
+      setSimilar(recommended.slice(0, MOST_SIMILAR));
+      if (recommended.length >= ENOUGH_SIMILAR) return;
       try {
         const all: Content[] = [];
         for await (const batch of provider.getHomeSections()) all.push(...batch.flatMap((s) => s.items));
         if (cancelled) return;
-        const pool = withoutBlocked(distinctBy(all, (c) => c.id).filter((c) => c.id !== detail.id), effectiveBlockedSet());
-        const genreIds = new Set(detail.genres.map((g) => g.id));
-        const matches = genreIds.size ? pool.filter((c) => c.genres.some((g) => genreIds.has(g.id))) : [];
-        setSimilar((matches.length ? matches : pool).slice(0, 15));
+        setSimilar(allowed([...recommended, ...closestByGenre(detail, all)]).slice(0, MOST_SIMILAR));
       } catch {
         /* similar row is optional */
       }

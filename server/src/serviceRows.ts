@@ -41,7 +41,7 @@ export interface Episode {
 }
 
 /** What TMDB sends for a title in a list. */
-interface Listed {
+export interface Listed {
   id: number;
   title?: string;
   name?: string;
@@ -76,10 +76,10 @@ const GENRES: Record<number, string[]> = {
   10759: ["Action", "Adventure"], 10762: ["Kids", "Family"], 10763: ["News"], 10764: ["Reality-TV"], 10765: ["Sci-Fi", "Fantasy"], 10766: ["Drama"], 10767: ["Talk-Show"], 10768: ["War"],
 };
 
-const image = (path: string | null | undefined, size: string): string | null => (path && /^\/[\w.-]+$/.test(path) ? `https://image.tmdb.org/t/p/${size}${path}` : null);
+export const image = (path: string | null | undefined, size: string): string | null => (path && /^\/[\w.-]+$/.test(path) ? `https://image.tmdb.org/t/p/${size}${path}` : null);
 const yearOf = (date: string | null | undefined): number | null => Number(date?.slice(0, 4)) || null;
 
-function toTitle(listed: Listed, imdbId: string, type: TitleType): GroupTitle {
+export function toTitle(listed: Listed, imdbId: string, type: TitleType): GroupTitle {
   return {
     imdbId,
     type,
