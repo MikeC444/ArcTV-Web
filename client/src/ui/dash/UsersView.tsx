@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MdClear, MdClose, MdExpandMore } from "react-icons/md";
+import { MdClear, MdClose, MdDevices, MdExpandMore, MdSearch, MdUpdate } from "react-icons/md";
 import { useSearchParams } from "react-router-dom";
 import { addonNotes, offerChips } from "../../lib/addonCapabilities";
 import { isOldVersion, platformName, versionsByPlatform } from "../../lib/dash";
@@ -8,6 +8,7 @@ import { episodeRange, groupHistory } from "../../lib/historyGroups";
 import { webSystemLabel } from "../../lib/webSystems";
 import { fetchAdminUser, fetchAdminUsers, filtersActive, NO_FILTERS, type AdminDevice, type AdminFilters, type AdminSummary, type AdminUserDetail, type AdminUserRow } from "../../state/admin";
 import { Spinner } from "../components/States";
+import { TitleBackdrop } from "./Watchers";
 
 const PAGE = 50;
 const REFRESH_MS = 30_000;
@@ -89,7 +90,7 @@ export function UsersView({ summary, userId, onOpen, onClose }: { summary: Admin
     <div className="dd-users" data-panel={userId ? "open" : undefined}>
       <section className="dd-users__list" aria-label="Users">
         <div className="dd-users__bar">
-          <input className="dd-input" type="search" placeholder="Search email or name" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Filter by email or name" />
+          <h1 className="dash__title">{loading && users.length === 0 ? "People" : `${total.toLocaleString()} ${total === 1 ? "person" : "people"}`}{filtersActive(filters) && summary ? <small> of {summary.users.toLocaleString()}</small> : null}</h1>
           <select className="dd-input" value={filters.device} onChange={(e) => setFilter("device", e.target.value)} aria-label="Filter by app version">
             <option value="">All versions</option>
             {(summary?.versions ?? []).map((v) => (
@@ -99,6 +100,7 @@ export function UsersView({ summary, userId, onOpen, onClose }: { summary: Admin
           <select className="dd-input" value={filters.watching} onChange={(e) => setFilter("watching", e.target.value as AdminFilters["watching"])} aria-label="Filter by Continue Watching">
             <option value="">Watching: any</option><option value="with">Has Continue Watching</option><option value="none">No Continue Watching</option>
           </select>
+          <label className="dd-find"><MdSearch aria-hidden="true" /><input type="search" placeholder="Search by name or email" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Filter by email or name" /></label>
         </div>
         <div className="dd-chips" role="group" aria-label="Groups of people">
           {SEGMENTS.map((s) => (
@@ -107,25 +109,33 @@ export function UsersView({ summary, userId, onOpen, onClose }: { summary: Admin
           {filters.webSystem ? <button type="button" className="dd-chip" aria-pressed="true" onClick={() => setFilter("webSystem", "")}>Website on {webSystemLabel(filters.webSystem)} <MdClose aria-hidden="true" /></button> : null}
           {filtersActive(filters) ? <button type="button" className="dd-chip dd-chip--clear" onClick={clearFilters}><MdClear aria-hidden="true" /> Clear filters</button> : null}
         </div>
-        <p className="dd-sub dd-users__count">{filtersActive(filters) ? `${total} of ${summary?.users ?? total} users match` : `${total} users`}</p>
         {error ? <p className="dash__error" role="alert">{error}</p> : null}
         {loading ? <Spinner /> : null}
-        <ul className="dd-urows" role="list">
-          {users.map((u) => (
-            <li key={u.id}>
-              <button type="button" className="dd-urow" data-selected={u.id === userId ? "true" : undefined} onClick={() => (u.id === userId ? onClose() : onOpen(u.id))} aria-pressed={u.id === userId}>
-                <span className="dd-avatar" data-online={isOnline(u.lastSeenAt) ? "true" : undefined}>{initial(u)}</span>
-                <span className="dd-urow__who"><b className="ellipsis">{u.email}</b><i className="ellipsis">{u.displayName ?? "No name"}{u.isAdmin ? " · admin" : ""}</i></span>
-                <span className="dd-plan" data-plan={u.plan ?? "free"}>{u.plan ? `${u.plan}${u.cancelling ? " (ending)" : ""}` : "Free"}</span>
-                <span className="dd-urow__devs">
-                  {u.devices.length === 0 ? <em>none</em> : u.devices.map((d, i) => <em key={i} data-old={isOldVersion(platforms, d.platform, d.appVersion) ? "true" : undefined}>{deviceLabel(d)}</em>)}
-                </span>
-                <span className="dd-urow__n" title="Addons"><b>{u.addons}</b> addons</span>
-                <span className="dd-urow__n" title="Continue Watching"><b>{u.continueWatching}</b> watching</span>
-                <span className="dd-urow__seen">{timeAgo(u.lastSeenAt)}</span>
-              </button>
-            </li>
-          ))}
+        <ul className="dd-people" role="list">
+          {users.map((u) => {
+            const old = u.devices.some((d) => isOldVersion(platforms, d.platform, d.appVersion));
+            return (
+              <li key={u.id}>
+                <button type="button" className="dd-person" data-selected={u.id === userId ? "true" : undefined} onClick={() => (u.id === userId ? onClose() : onOpen(u.id))} aria-pressed={u.id === userId}>
+                  <span className="dd-person__top">
+                    <span className="dd-avatar" data-online={isOnline(u.lastSeenAt) ? "true" : undefined}>{initial(u)}</span>
+                    <span className="dd-person__who"><b className="ellipsis">{u.displayName ?? u.email}</b><i className="ellipsis">{u.displayName ? u.email : "No name"}{u.isAdmin ? " · admin" : ""}</i></span>
+                    <span className="dd-plan" data-plan={u.plan ?? "free"}>{u.plan ? `${u.plan}${u.cancelling ? " (ending)" : ""}` : "Free"}</span>
+                  </span>
+                  <span className="dd-person__devs" data-old={old ? "true" : undefined}>
+                    {old ? <MdUpdate aria-hidden="true" /> : <MdDevices aria-hidden="true" />}
+                    <span className="ellipsis">
+                      {u.devices.length === 0 ? "No devices" : u.devices.map((d, i) => <span key={i}>{i > 0 ? ", " : ""}<em data-old={isOldVersion(platforms, d.platform, d.appVersion) ? "true" : undefined}>{deviceLabel(d)}{isOldVersion(platforms, d.platform, d.appVersion) ? " (old)" : ""}</em></span>)}
+                    </span>
+                  </span>
+                  <span className="dd-person__foot">
+                    <span>{isOnline(u.lastSeenAt) ? "Online now" : u.lastSeenAt ? `Last here ${timeAgo(u.lastSeenAt)}` : "Never seen"}</span>
+                    <span>{u.addons === 0 ? "No addons" : `${u.addons} ${u.addons === 1 ? "addon" : "addons"}`} · {u.continueWatching} watching</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
         {!loading && users.length === 0 ? <p className="dd-sub dd-empty">No users match.</p> : null}
         {users.length < total ? (
@@ -168,8 +178,10 @@ function UserPanel({ userId, platforms, onClose }: { userId: string; platforms: 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const latest = detail ? [...detail.continueWatching].sort((a, b) => Date.parse(b.lastWatchedAt) - Date.parse(a.lastWatchedAt))[0] : undefined;
   return (
     <aside className="dd-panel" aria-label="User details">
+      {latest ? <div className="dd-panel__art" aria-hidden="true"><TitleBackdrop key={latest.title} title={latest.title} contentType={latest.contentType} /></div> : null}
       <header className="dd-panel__head">
         {detail ? (
           <>

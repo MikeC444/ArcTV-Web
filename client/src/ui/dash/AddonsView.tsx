@@ -5,11 +5,11 @@ import { Bar, Card, Stat } from "./Primitives";
 /** What people have installed across every account: the most common addon sites, debrid services, and how many people have an addon that returns little. */
 export function AddonsView({ summary }: { summary: AdminSummary }) {
   const a = summary.addons;
-  if (!a) return <div className="dd-scroll"><p className="dd-sub dd-empty">The Addons view needs the newer backend. Once it is deployed, this fills in on its own.</p></div>;
+  if (!a) return <div className="dd-view"><p className="dd-sub dd-empty">The Addons view needs the newer backend. Once it is deployed, this fills in on its own.</p></div>;
   const most = Math.max(...a.hosts.map((h) => h.users), 1);
   const mostDebrid = Math.max(...a.debrid.map((d) => d.users), 1);
   return (
-    <div className="dd-scroll">
+    <div className="dd-view">
       <div className="dd-stats">
         <Card><Stat label="People with addons" value={a.usersWithAddons} note={`${percent(a.usersWithAddons, summary.users)}% of users`} /></Card>
         <Card><Stat label="With a debrid service" value={a.usersWithDebrid} note={`${percent(a.usersWithDebrid, a.usersWithAddons)}% of people with addons`} /></Card>

@@ -7,17 +7,6 @@ import { percent } from "./downloadStats";
 export const platformName = (p: string): string =>
   p === "fire_tv" ? "Fire TV" : p === "web" ? "Web" : p === "android_tv" ? "Android TV" : p === "android_mobile" ? "Phone" : p === "mac" ? "Mac" : p === "windows" ? "Windows" : p;
 
-/** Brand-ish colours for each platform, in the order the legends use. */
-export const PLATFORM_COLORS: Record<string, string> = {
-  fire_tv: "#19e6ff",
-  web: "#2f80ff",
-  android_mobile: "#9b5cff",
-  mac: "#ff7ac8",
-  windows: "#ffb347",
-  android_tv: "#3ddc97",
-};
-export const platformColor = (p: string): string => PLATFORM_COLORS[p] ?? "#a9a9b4";
-
 export interface PlatformVersions {
   platform: string;
   devices: number;
@@ -109,34 +98,13 @@ export function attentionAlerts(summary: AdminSummary): DashAlert[] {
   return alerts;
 }
 
-/** An SVG path through [values] scaled into a width x height box (no padding), for sparklines. Flat for fewer than two values. */
-export function sparkPath(values: number[], width: number, height: number): string {
-  if (values.length < 2) return `M0 ${height / 2} L${width} ${height / 2}`;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  return values.map((v, i) => `${i === 0 ? "M" : "L"}${((i / (values.length - 1)) * width).toFixed(1)} ${(height - ((v - min) / span) * height).toFixed(1)}`).join(" ");
-}
-
-export interface DonutSlice {
-  key: string;
-  value: number;
-  color: string;
-  /** The arc as start and end fractions of the circle. */
-  from: number;
-  to: number;
-}
-
-/** Splits a total into donut arcs (fractions of the circle), biggest first; empty when there is nothing. */
-export function donutSlices(entries: Array<{ key: string; value: number; color: string }>): DonutSlice[] {
-  const kept = entries.filter((e) => e.value > 0).sort((a, b) => b.value - a.value);
-  const total = kept.reduce((n, e) => n + e.value, 0);
-  let at = 0;
-  return kept.map((e) => {
-    const from = at;
-    at += e.value / total;
-    return { ...e, from, to: at };
-  });
+/**
+ * [cards] in an order that holds still: whoever was shown before keeps their place, as the list is read again every few seconds and is newest first, which would
+ * make the posters change places all the time. Those watching right now come first; someone new comes first in their group. [before] is the order shown last.
+ */
+export function steadyOrder<T extends { userId: string; live: boolean }>(before: readonly string[], cards: readonly T[]): T[] {
+  const place = new Map(before.map((id, i) => [id, i]));
+  return [...cards].sort((a, b) => Number(b.live) - Number(a.live) || (place.get(a.userId) ?? -1) - (place.get(b.userId) ?? -1));
 }
 
 /** The change from the previous equal-length window to the last one in a daily series: [last, previous, delta]. */

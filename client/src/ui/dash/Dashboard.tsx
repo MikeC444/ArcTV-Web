@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { MdArrowBack, MdRefresh, MdSearch } from "react-icons/md";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MdArrowBack, MdRefresh } from "react-icons/md";
 import { useNavigate, useParams } from "react-router-dom";
 import { routes } from "../../lib/routes";
+import { ArcLogo } from "../components/Logo";
 import { Spinner } from "../components/States";
 import { AddonsView } from "./AddonsView";
 import { CommandPalette } from "./CommandPalette";
 import { CrashesView } from "./CrashesView";
+import { Dock } from "./Dock";
 import { DownloadsView } from "./DownloadsView";
 import { OverviewView } from "./OverviewView";
-import { Rail } from "./Rail";
 import { UsersView } from "./UsersView";
 import { VersionsView } from "./VersionsView";
 import { WatchingView } from "./WatchingView";
@@ -27,7 +28,7 @@ export function parseAdminPath(rest: string | undefined): { view: ViewId; userId
 
 export const adminPath = (view: ViewId, userId?: string | null): string => (view === "overview" ? routes.admin : userId ? `${routes.admin}/users/${userId}` : `${routes.admin}/${view}`);
 
-/** The developer dashboard: a rail of views, a live strip on top, and one view at a time that fits the screen. Read-only; refreshes itself. */
+/** The developer dashboard: one view at a time, the live numbers on top and a floating bar of views at the bottom. Read-only; refreshes itself. */
 export function Dashboard() {
   const params = useParams();
   const navigate = useNavigate();
@@ -40,6 +41,11 @@ export function Dashboard() {
   useEffect(() => {
     document.title = "Developer dashboard · Arc TV";
   }, []);
+
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0; // every view starts at its top
+  }, [view]);
 
   const go = useCallback((next: ViewId, id?: string | null) => navigate(adminPath(next, id)), [navigate]);
 
@@ -72,29 +78,28 @@ export function Dashboard() {
   const title = VIEWS.find((v) => v.id === view)!.label;
 
   return (
-    <div className="dash">
-      <Rail view={view} onGo={(v) => go(v)} />
-      <div className="dash__main">
+    <div className="dash" data-view={view}>
+      <div className="dash__scroll" ref={scroller}>
         <header className="dash__top">
-          <h1 className="dash__title">{title}</h1>
-          {live ? (
-            <div className="dash__live" title={liveTip}>
-              <button type="button" className="dd-pill dd-pill--btn" onClick={() => go("users")} title="See every account"><span className="dd-dot" /><b>{live.online.users}</b> online</button>
-              <button type="button" className="dd-pill dd-pill--btn" onClick={() => go("watching")} title="See who watched in the last 15 minutes"><span className="dd-dot dd-dot--v" /><b>{feed.recentKnown ? feed.cards.length : live.watching.users}</b> {feed.recentKnown ? "watched · 15 min" : "watching"}</button>
-            </div>
-          ) : null}
+          <button type="button" className="dd-iconbtn" onClick={() => navigate(routes.home)} aria-label="Back to Arc TV" title="Back to Arc TV"><MdArrowBack /></button>
+          <span className="dash__logo"><ArcLogo size={26} /></span>
           <span className="dash__sp" />
           <span className="dash__upd">{ago}</span>
-          <button type="button" className="dd-iconbtn" onClick={() => void refresh()} aria-label="Refresh"><MdRefresh /></button>
-          <button type="button" className="dash__search" onClick={() => setPalette(true)} aria-label="Search users or jump to a view">
-            <MdSearch aria-hidden="true" /> <span>Search users or jump to…</span> <kbd>Ctrl K</kbd>
-          </button>
-          <button type="button" className="dd-iconbtn dash__back" onClick={() => navigate(routes.home)} aria-label="Back to Arc TV" title="Back to Arc TV"><MdArrowBack /></button>
+          <button type="button" className="dd-iconbtn" onClick={() => void refresh()} aria-label="Refresh" title="Refresh"><MdRefresh /></button>
+          {live ? (
+            <div className="dash__live" title={liveTip}>
+              <button type="button" className="dd-pill" onClick={() => go("users")} title="See every account"><span className="dd-dot" /><b>{live.online.users}</b> online</button>
+              {view === "overview" ? null : (
+                <button type="button" className="dd-pill" onClick={() => go("watching")} title="See who watched in the last 15 minutes"><b>{feed.recentKnown ? feed.cards.length : live.watching.users}</b> {feed.recentKnown ? "watched · 15 min" : "watching"}</button>
+              )}
+            </div>
+          ) : null}
         </header>
         {error ? <p className="dash__error" role="alert">{error}</p> : null}
         <main className="dash__body" id="main" tabIndex={-1}>
+          {view === "overview" || view === "users" ? null : <h1 className="dash__title">{title}</h1>}
           {!summary && !error ? <Spinner /> : null}
-          {summary && view === "overview" ? <OverviewView summary={summary} onGo={go} /> : null}
+          {summary && view === "overview" ? <OverviewView summary={summary} feed={feed} onGo={go} /> : null}
           {view === "watching" ? <WatchingView onOpenUser={(id) => go("users", id)} /> : null}
           {view === "users" ? <UsersView summary={summary} userId={userId} onOpen={(id) => go("users", id)} onClose={() => go("users")} /> : null}
           {summary && view === "downloads" ? <DownloadsView summary={summary} onOpenUser={(id) => go("users", id)} /> : null}
@@ -103,6 +108,7 @@ export function Dashboard() {
           {view === "crashes" ? <CrashesView onOpenUser={(id) => go("users", id)} /> : null}
         </main>
       </div>
+      <Dock view={view} onGo={(v) => go(v)} onSearch={() => setPalette(true)} />
       {palette ? <CommandPalette onClose={() => setPalette(false)} onGo={go} /> : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as admin from "../../state/admin";
 import { resetWatchingFeed } from "../../state/watchingFeed";
@@ -37,8 +37,8 @@ describe("the top bar's watching pill", () => {
   it("shows the same count as the Watching view: everyone who watched in the last 15 minutes", async () => {
     recent = async () => [person("a"), person("b"), person("c")];
     render(
-      <MemoryRouter initialEntries={["/admin"]}>
-        <Dashboard />
+      <MemoryRouter initialEntries={["/admin/addons"]}>
+        <Routes><Route path="/admin/*" element={<Dashboard />} /></Routes>
       </MemoryRouter>,
     );
     // until the 15 minutes are read, the live count is all it can say

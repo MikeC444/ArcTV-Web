@@ -39,13 +39,13 @@ describe("DownloadsView", () => {
   it("lists who is trying and what each did, and can narrow it", async () => {
     render(<DownloadsView summary={summary} onOpenUser={() => undefined} />);
     expect(await screen.findByText("free@example.com")).toBeInTheDocument();
-    expect(screen.getByText("plus@example.com", { selector: ".dd-urow__who b" })).toBeInTheDocument();
+    expect(screen.getByText("plus@example.com", { selector: ".dd-dlwho b" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Pressed a file 1$/ }));
     expect(screen.queryByText("free@example.com")).toBeNull();
-    expect(screen.getByText("plus@example.com", { selector: ".dd-urow__who b" })).toBeInTheDocument();
+    expect(screen.getByText("plus@example.com", { selector: ".dd-dlwho b" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Stopped by the Plus popup 1$/ }));
     expect(screen.getByText("free@example.com")).toBeInTheDocument();
-    expect(screen.queryByText("plus@example.com", { selector: ".dd-urow__who b" })).toBeNull();
+    expect(screen.queryByText("plus@example.com", { selector: ".dd-dlwho b" })).toBeNull();
   });
   it("opens a person from the list and from the latest activity", async () => {
     const open = vi.fn();

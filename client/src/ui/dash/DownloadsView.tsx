@@ -48,10 +48,10 @@ export function DownloadsView({ summary, onOpenUser }: { summary: AdminSummary; 
     return c;
   }, [detail]);
 
-  if (!dl) return <div className="dd-scroll"><p className="dd-sub dd-empty">Downloads need the newer backend.</p></div>;
+  if (!dl) return <div className="dd-view"><p className="dd-sub dd-empty">Downloads need the newer backend.</p></div>;
 
   return (
-    <div className="dd-scroll">
+    <div className="dd-view">
       <p className="dd-sub dd-intro">
         Web app only, last 7 days. Pressing <b>Download</b> on a title does one of two things: without Plus it shows the <b>Plus popup</b>, with Plus it opens the <b>file list</b>.
         Pressing a file in the list is the last thing we can see: the browser does the download itself, so a cancelled one still counts. No titles are recorded.
@@ -102,8 +102,8 @@ export function DownloadsView({ summary, onOpenUser }: { summary: AdminSummary; 
               </Card>
               <Card title="Cached or not">
                 <ul className="dd-bars">
-                  <li><span>Cached</span><Bar percent={percent(detail.cached.cached, dl.files)} color="var(--d-ok)" /><b>{detail.cached.cached}</b></li>
-                  <li><span>Not cached</span><Bar percent={percent(detail.cached.uncached, dl.files)} color="var(--d-warn)" /><b>{detail.cached.uncached}</b></li>
+                  <li><span>Cached</span><Bar percent={percent(detail.cached.cached, dl.files)} /><b>{detail.cached.cached}</b></li>
+                  <li><span>Not cached</span><Bar percent={percent(detail.cached.uncached, dl.files)} /><b>{detail.cached.uncached}</b></li>
                 </ul>
                 <p className="dd-sub">Cached files start straight away. Others have to be fetched by the debrid service first, so they can be slow to start.</p>
               </Card>
@@ -126,21 +126,21 @@ export function DownloadsView({ summary, onOpenUser }: { summary: AdminSummary; 
                 </button>
               ))}
             </div>
-            <ul className="dd-urows dd-dlpeople" role="list">
+            <ul className="dd-dlpeople" role="list">
               {people.length === 0 ? <li className="dd-sub dd-empty">Nobody in this group yet.</li> : null}
               {people.map((p) => (
                 <li key={p.userId}>
-                  <button type="button" className="dd-urow dd-dlrow" onClick={() => onOpenUser(p.userId)} aria-label={`Open ${p.email}`}>
+                  <button type="button" className="dd-dlrow" onClick={() => onOpenUser(p.userId)} aria-label={`Open ${p.email}`}>
                     <span className="dd-avatar">{initial(p)}</span>
-                    <span className="dd-urow__who"><b className="ellipsis">{p.email}</b><i className="ellipsis">{p.displayName ?? "No name"}</i></span>
+                    <span className="dd-dlwho"><b className="ellipsis">{p.email}</b><i className="ellipsis">{p.displayName ?? "No name"}</i></span>
                     <span className="dd-plan" data-plan={p.plan ?? "free"}>{p.plan ?? "Free"}</span>
                     <span className="dd-dlstatus" data-status={personStatus(p)}>{STATUS_LABEL[personStatus(p)]}</span>
                     <span className="dd-dlcounts">
                       {p.popups > 0 ? <span className="dd-tag">{p.popups}× popup</span> : null}
                       {p.opens > 0 ? <span className="dd-tag">{p.opens}× list</span> : null}
-                      {p.files > 0 ? <span className="dd-tag dd-tag--good">{p.files}× file{p.topQuality ? ` · ${p.topQuality}` : ""}</span> : null}
+                      {p.files > 0 ? <span className="dd-tag">{p.files}× file{p.topQuality ? ` · ${p.topQuality}` : ""}</span> : null}
                     </span>
-                    <span className="dd-urow__seen">{timeAgo(p.lastAt)}</span>
+                    <span className="dd-dlseen">{timeAgo(p.lastAt)}</span>
                   </button>
                 </li>
               ))}
@@ -183,9 +183,9 @@ function DayChart({ days }: { days: DownloadDetail["days"] }) {
             <div key={d.date} className="dd-day" title={`${formatDay(d.date)}: ${d.popups} popups, ${d.opens} lists opened, ${d.files} files`}>
               <span className="dd-day__n">{total || ""}</span>
               <span className="dd-day__col">
-                <i style={{ height: h(d.files), background: "var(--cyan)" }} />
-                <i style={{ height: h(d.opens), background: "var(--blue)" }} />
-                <i style={{ height: h(d.popups), background: "var(--violet)" }} />
+                <i style={{ height: h(d.files), background: "var(--d-c1)" }} />
+                <i style={{ height: h(d.opens), background: "var(--d-c2)" }} />
+                <i style={{ height: h(d.popups), background: "var(--d-c3)" }} />
               </span>
               <span className="dd-day__d">{formatDay(d.date)}</span>
             </div>
@@ -193,9 +193,9 @@ function DayChart({ days }: { days: DownloadDetail["days"] }) {
         })}
       </div>
       <div className="dd-pills dd-daylegend">
-        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--violet)" }} /> Plus popup</span>
-        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--blue)" }} /> File list opened</span>
-        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--cyan)" }} /> File pressed</span>
+        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--d-c3)" }} /> Plus popup</span>
+        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--d-c2)" }} /> File list opened</span>
+        <span className="dd-tag"><i className="dd-swatch" style={{ background: "var(--d-c1)" }} /> File pressed</span>
       </div>
     </>
   );
