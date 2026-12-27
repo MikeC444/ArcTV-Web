@@ -80,7 +80,7 @@ describe("WatchingView", () => {
     expect(screen.getByText("6 min ago")).toBeInTheDocument();
     expect(screen.getByText("S1 E3 · In Perpetuity")).toBeInTheDocument();
     expect(document.querySelector(".dd-watchhead .dd-sub")?.textContent).toContain("1 person watched something in the last 15 minutes · 0 are watching right now");
-    expect(document.querySelector(".dd-live-dot")).toBeNull();
+    expect(screen.queryByText("Live")).toBeNull();
   });
   it("leaves out someone whose last watching was longer ago than 15 minutes", async () => {
     respondRecent(async () => [detail(40)]);

@@ -55,7 +55,7 @@ export function CrashesView({ onOpenUser }: { onOpenUser(id: string): void }) {
   for (const r of data.recent) if (!latestOf.has(r.signature)) latestOf.set(r.signature, r);
 
   return (
-    <div className="dd-scroll">
+    <div className="dd-view">
       <p className="dd-sub dd-intro">The apps keep what went wrong when they close unexpectedly and send it here the next time they open. Nobody is shown anything, and nothing is emailed.</p>
       <div className="dd-stats">
         <Card><Stat label="Crashes, last 30 days" value={total} note={plural(data.groups.length, "different problem", "different problems")} tone={total > 0 ? "warn" : undefined} /></Card>

@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { donutSlices, sparkPath } from "../../lib/dash";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const reduceMotion = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isTest = (): boolean => (import.meta as { env?: { MODE?: string } }).env?.MODE === "test";
@@ -30,49 +29,13 @@ export function CountUp({ value }: { value: number }) {
   return <>{shown.toLocaleString()}</>;
 }
 
-/** A small line (or bars) behind a tile's number. */
-export function Spark({ values, bars }: { values: number[]; bars?: boolean }) {
-  const id = useId();
+/** Small columns under a tile's number, the last one (today, this week) bright. */
+export function Spark({ values }: { values: number[] }) {
   if (values.length < 2) return null;
-  if (bars) {
-    const max = Math.max(...values, 1);
-    const w = 300 / values.length;
-    return (
-      <svg className="dd-spark" viewBox="0 0 300 62" preserveAspectRatio="none" aria-hidden="true">
-        {values.map((v, i) => (
-          <rect key={i} x={i * w + w * 0.15} y={62 - Math.max(3, (v / max) * 58)} width={w * 0.7} height={Math.max(3, (v / max) * 58)} rx="4" fill="#19e6ff" opacity={0.35 + 0.65 * (i / (values.length - 1))} />
-        ))}
-      </svg>
-    );
-  }
-  const line = sparkPath(values, 300, 54);
+  const max = Math.max(...values, 1);
   return (
-    <svg className="dd-spark" viewBox="0 0 300 62" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}s`} x1="0" x2="1"><stop stopColor="#19e6ff" /><stop offset="1" stopColor="#9b5cff" /></linearGradient>
-        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#2f80ff" stopOpacity=".35" /><stop offset="1" stopColor="#2f80ff" stopOpacity="0" /></linearGradient>
-      </defs>
-      <path d={`${line} L300 62 L0 62 Z`} fill={`url(#${id}f)`} transform="translate(0 4)" />
-      <path d={line} fill="none" stroke={`url(#${id}s)`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 4)" />
-    </svg>
-  );
-}
-
-/** A ring split by [entries], with [children] in the middle. */
-export function Donut({ entries, children }: { entries: Array<{ key: string; value: number; color: string }>; children?: ReactNode }) {
-  const slices = donutSlices(entries);
-  const r = 62;
-  const c = 2 * Math.PI * r;
-  const gap = slices.length > 1 ? 0.012 : 0;
-  return (
-    <div className="dd-donut">
-      <svg viewBox="0 0 160 160" aria-hidden="true">
-        <circle cx="80" cy="80" r={r} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="16" />
-        {slices.map((s) => (
-          <circle key={s.key} cx="80" cy="80" r={r} fill="none" stroke={s.color} strokeWidth="16" strokeDasharray={`${Math.max(0, (s.to - s.from - gap) * c)} ${c}`} strokeDashoffset={-s.from * c} transform="rotate(-90 80 80)" strokeLinecap="butt" />
-        ))}
-      </svg>
-      <div className="dd-donut__mid">{children}</div>
+    <div className="dd-spark" aria-hidden="true">
+      {values.map((v, i) => <i key={i} style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />)}
     </div>
   );
 }

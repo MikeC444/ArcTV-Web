@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminSummary } from "../state/admin";
-import { attentionAlerts, donutSlices, isOldVersion, platformName, sparkPath, versionsByPlatform, weekOverWeek } from "./dash";
+import { attentionAlerts, isOldVersion, platformName, steadyOrder, versionsByPlatform, weekOverWeek } from "./dash";
 
 const base = (over: Partial<AdminSummary> = {}): AdminSummary => ({ users: 100, newLast7Days: 5, activeLast7Days: 40, plus: { monthly: 0, yearly: 0, lifetime: 0 }, versions: [], ...over });
 const playback = (over: Partial<NonNullable<AdminSummary["playback"]>> = {}): NonNullable<AdminSummary["playback"]> => ({ plays7d: 100, users7d: 20, short7d: 5, errors7d: 0, neverStarted7d: 0, medianStartMs: 2000, multiSource7d: 5, byDevice: [], byEngine: [], byResolution: [], ...over });
@@ -67,15 +67,13 @@ describe("chart helpers", () => {
     expect(platformName("android_mobile")).toBe("Phone");
     expect(platformName("windows")).toBe("Windows");
   });
-  it("draws a sparkline from low to high", () => {
-    expect(sparkPath([1, 2, 3], 100, 10)).toBe("M0.0 10.0 L50.0 5.0 L100.0 0.0");
-    expect(sparkPath([5], 100, 10)).toBe("M0 5 L100 5");
-  });
-  it("splits a donut into arcs that add to one circle, biggest first", () => {
-    const s = donutSlices([{ key: "a", value: 1, color: "x" }, { key: "b", value: 3, color: "y" }, { key: "c", value: 0, color: "z" }]);
-    expect(s.map((x) => x.key)).toEqual(["b", "a"]);
-    expect(s[1]!.to).toBeCloseTo(1);
-    expect(donutSlices([])).toEqual([]);
+  it("keeps people watching in their places between refreshes, live ones first and new ones at the front", () => {
+    const c = (userId: string, live = true) => ({ userId, live });
+    const ids = (list: Array<{ userId: string }>) => list.map((x) => x.userId);
+    expect(ids(steadyOrder([], [c("a"), c("b"), c("z", false)]))).toEqual(["a", "b", "z"]);
+    // the newest saved comes first in what is read, but nobody moves
+    expect(ids(steadyOrder(["a", "b", "z"], [c("b"), c("a"), c("z", false)]))).toEqual(["a", "b", "z"]);
+    expect(ids(steadyOrder(["a", "b", "z"], [c("b"), c("n"), c("a", false), c("z", false)]))).toEqual(["n", "b", "a", "z"]);
   });
   it("compares a week with the week before", () => {
     expect(weekOverWeek([1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2])).toEqual({ last: 14, previous: 7, delta: 7 });

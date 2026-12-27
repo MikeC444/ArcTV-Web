@@ -29,7 +29,7 @@ export function AppShell() {
   useRouteFocus();
   useScrollMemory();
   const overHero = pathname === "/" || isDetailPath(pathname);
-  const fullScreen = pathname.startsWith("/sources") || pathname.startsWith("/admin"); // like the TV's SourcesScreen: its own back arrow, no top navigation (the developer dashboard has its own rail)
+  const fullScreen = pathname.startsWith("/sources") || pathname.startsWith("/admin"); // like the TV's SourcesScreen: its own back arrow, no top navigation (the developer dashboard has its own bar of views)
   return (
     <>
       <a data-spatial="skip" className="skip-link" href="#main">
