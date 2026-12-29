@@ -3,7 +3,7 @@ import { MdClear, MdClose, MdDevices, MdExpandMore, MdSearch, MdUpdate } from "r
 import { useSearchParams } from "react-router-dom";
 import { addonNotes, offerChips } from "../../lib/addonCapabilities";
 import { isOldVersion, platformName, versionsByPlatform } from "../../lib/dash";
-import { formatElapsed, formatWatched, timeAgo } from "../../lib/format";
+import { dateAndTime, formatElapsed, formatWatched, timeAgo } from "../../lib/format";
 import { episodeRange, groupHistory } from "../../lib/historyGroups";
 import { webSystemLabel } from "../../lib/webSystems";
 import { fetchAdminUser, fetchAdminUsers, filtersActive, NO_FILTERS, type AdminDevice, type AdminFilters, type AdminSummary, type AdminUserDetail, type AdminUserRow } from "../../state/admin";
@@ -211,7 +211,7 @@ function ProfileTab({ detail }: { detail: AdminUserDetail }) {
   const u = detail.user;
   return (
     <>
-      <Row label="Joined">{new Date(u.createdAt).toLocaleDateString()}</Row>
+      <Row label="Joined">{dateAndTime(u.createdAt)}</Row>
       <Row label="Last seen">{timeAgo(u.lastSeenAt)}</Row>
       <Row label="Plan">{u.plan ? `Plus ${u.plan}${u.plusUntil ? ` until ${new Date(u.plusUntil).toLocaleDateString()}` : ""}${u.cancelling ? " (will not renew)" : ""}` : "Free"}</Row>
       {u.plan && u.plan !== "lifetime" && !u.hasStripeSubscription ? <Row label="Billing">No Stripe subscription stored</Row> : null}

@@ -52,6 +52,13 @@ export function timeAgo(iso: string | null | undefined, now: number = Date.now()
   return new Date(t).toLocaleDateString();
 }
 
+/** The developer panel's exact moment, in the time zone of who is looking: "27/12/2026, 14:32:07" (written the way their browser writes dates). */
+export function dateAndTime(iso: string, locale?: string, timeZone?: string): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone });
+  return `${date.toLocaleDateString(locale, { timeZone })}, ${time}`;
+}
+
 export function pluralize(count: number, one: string, many = `${one}s`): string {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
