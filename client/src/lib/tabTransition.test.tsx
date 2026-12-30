@@ -37,10 +37,25 @@ afterEach(() => {
   delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
 });
 
-it("fades the page of another tab in and raises its content, not the light fixed behind it", () => {
+it("brings the page of another tab forward: it fades in and its content grows from the middle of the screen, not the light fixed behind it", () => {
   expect(moved).toHaveLength(0); // the first page is simply there
   visit("/movies");
   expect(moved.map((m) => [m.what, Object.keys(m.frames[0]!)[0]])).toEqual([["MAIN", "opacity"], ["content", "transform"]]);
+  expect(moved[1]!.frames[0]).toEqual({ transform: "scale(0.94)", transformOrigin: `${window.innerWidth / 2}px ${window.innerHeight / 2}px` });
+});
+
+it("moves the page that takes the place of a placeholder too, once each, until it is done", async () => {
+  visit("/movies");
+  moved.length = 0;
+  const main = document.querySelector("main")!;
+  const page = document.createElement("div");
+  page.innerHTML = '<div class="real"></div>';
+  main.replaceChildren(page);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(moved.map((m) => m.what)).toEqual(["real"]);
+  main.append(document.createElement("p"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(moved).toHaveLength(1);
 });
 
 it("stops the one before when tabs are pressed quickly", () => {
