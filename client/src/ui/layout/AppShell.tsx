@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { getModality } from "../../lib/modality";
 import { isDetailPath } from "../../lib/routes";
 import { useScrollMemory } from "../../lib/scrollMemory";
+import { useTabTransition } from "../../lib/tabTransition";
 import { CardActionsMenu } from "../components/CardActionsMenu";
 import { AndroidAppPromo } from "../components/AndroidAppPromo";
 import { MacAppPromo } from "../components/MacAppPromo";
@@ -28,6 +29,8 @@ export function AppShell() {
   const { pathname } = useLocation();
   useRouteFocus();
   useScrollMemory();
+  const main = useRef<HTMLElement>(null);
+  useTabTransition(main);
   const overHero = pathname === "/" || isDetailPath(pathname);
   const fullScreen = pathname.startsWith("/sources") || pathname.startsWith("/admin"); // like the TV's SourcesScreen: its own back arrow, no top navigation (the developer dashboard has its own bar of views)
   return (
@@ -36,7 +39,7 @@ export function AppShell() {
         Skip to content
       </a>
       {fullScreen ? null : <TopNav transparent={overHero} />}
-      <main id="main" tabIndex={-1} style={{ outline: "none" }}>
+      <main ref={main} id="main" tabIndex={-1} style={{ outline: "none" }}>
         <Outlet />
       </main>
       <OfflineBanner />
