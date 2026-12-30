@@ -42,3 +42,10 @@ export const BRAND: Record<string, { bg: string; image?: string; logo?: "white" 
   shudder: { bg: "#000", glow: [220, 20, 30], hover: 0.55, rest: 0.12 },
   channel4: { bg: "#000", glow: [170, 255, 140], hover: 0.45, rest: 0.1 },
 };
+
+/** The services' colours where a white logo sits on them (the bar in Home's featured card): deep enough for the white to read. */
+const BAR: Record<string, string> = { netflix: "#b8070f", prime: "#1a66c9", apple: "#55555c", max: "#5b2bb0", disney: "#0b6474", paramount: "#0059e6", hulu: "#0b7f49", peacock: "#7a5a00", iplayer: "#b3125f", shudder: "#a3101b", crunchyroll: "#b84a08", skyshowtime: "#4a38e6", britbox: "#1c5a86", itvx: "#5f6612", sky: "#5a35c8", discovery: "#a14d08", channel4: "#3d7a1c" };
+/** How much of its place in that bar a logo may take across, in %, so that all of them look the same size (the compact ones less). 60 when not listed. */
+const BAR_WIDTH: Record<string, number> = { netflix: 62, prime: 62, apple: 52, max: 66, disney: 52, paramount: 48, hulu: 46, peacock: 62, iplayer: 54, shudder: 63, crunchyroll: 70, skyshowtime: 66, sky: 38, channel4: 24, discovery: 50 };
+export const barLogoWidth = (id: string): string => `${BAR_WIDTH[id] ?? 60}%`;
+export const barColor = (id: string): string => BAR[id] ?? "#4a4a52";

@@ -12,19 +12,26 @@ import { useHome } from "../../state/homeData";
 import { usePickedForYou } from "../../state/recommendations";
 import { useAuth } from "../../state/auth";
 import { useTrailer } from "../../state/trailer";
-import { useAccountAction, useSavedIds } from "../../state/hooks";
+import { useAccountAction, useSavedIds, useVisibleStreamingServices } from "../../state/hooks";
 import { useMyList } from "../../state/myList";
 import { stashDetailPreview } from "../../state/pendingDetail";
 import { ArcButton, IconButton } from "../components/Buttons";
+import { ServicesBar, ServiceTitle } from "../components/HeroServices";
 import { AddedIcon, AddIcon, InfoIcon, PlayIcon, TrailerIcon } from "../components/HeroIcons";
 import { LazyRow } from "../components/LazyRow";
 import { HomeGlow } from "../components/HomeGlow";
 import { StreamingTiles } from "../components/StreamingTiles";
+import { useServiceChannel } from "../components/useServiceChannel";
 import { HeroSkeleton, HomeSkeleton } from "../components/Skeletons";
 import { FullScreenError, HomeEmptyState } from "../components/States";
 
 const HERO_ROTATE_MS = 5000;
 const HERO_SLIDE_MS = 650;
+/** The mouse may leave the card for this long before a service's title gives way to the featured ones again. */
+const CHANNEL_STAYS_MS = 400;
+/** A service's title has been on show this long before the light around the card takes its colours. */
+const LIGHT_FOLLOWS_MS = 700;
+const NO_SERVICES: string[] = [];
 
 /** The next title slides in from the right (and the old one out to the left); picking an EARLIER title with the dots slides the other way. */
 type Leaving = { index: number; dir: "next" | "prev" };
@@ -32,7 +39,8 @@ type Leaving = { index: number; dir: "next" | "prev" };
 /**
  * ui/home/HeroSection.kt — the rotating featured title. On anything wider than a phone it is one large rounded card that at rest shows only the
  * title and a line of facts; hovering it (or moving keyboard focus into it) opens the description and the buttons. Touch screens, which cannot
- * hover, always show them. Phones, and the original layout, keep the full-width hero. The dots jump to a title.
+ * hover, always show them. Phones, and the original layout, keep the full-width hero. The dots jump to a title. The card also holds the streaming
+ * services, and shows a title of the one pointed at (HeroServices.tsx).
  */
 function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string | null) => void }) {
   const modern = useWideLayout();
@@ -51,12 +59,18 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
   // is inside the hero. People who ask their device for reduced motion start paused.
   const [paused, setPaused] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
   const [engaged, setEngaged] = useState(false);
+  // the streaming services along the card's lower edge; pointing at one shows a title of it over the featured ones, which wait meanwhile
+  const visibleServices = useVisibleStreamingServices();
+  const services = modern ? visibleServices : NO_SERVICES;
+  const channel = useServiceChannel(services);
+  const onService = channel.active !== null;
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
   // fetch every hero picture ahead of its turn (the first at once, the rest one after another), so a slide never waits on a download
   useEffect(() => preloadHero(items), [items]);
 
   const goTo = (target: number, direction: "next" | "prev") => {
+    channel.point(null);
     if (items.length < 2 || target === index) return;
     setLeaving({ index, dir: direction });
     setDir(direction);
@@ -65,11 +79,11 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
 
   // advance every few seconds; any change of title (automatic or from the dots) restarts the wait
   useEffect(() => {
-    if (items.length <= 1 || paused || engaged) return;
+    if (items.length <= 1 || paused || engaged || onService) return;
     const timer = window.setTimeout(() => goTo((index + 1) % items.length, "next"), HERO_ROTATE_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, index, paused, engaged]);
+  }, [items, index, paused, engaged, onService]);
   useEffect(() => {
     if (leaving === null) return;
     const timer = window.setTimeout(() => setLeaving(null), HERO_SLIDE_MS);
@@ -78,8 +92,14 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
 
   const current = items[index % items.length];
   // the light behind the hero follows the title on show
-  const currentBackdrop = current?.backdropUrl ?? null;
-  useEffect(() => onPicture(currentBackdrop), [currentBackdrop, onPicture]);
+  const serviceBackdrop = (!channel.leaving && channel.shown?.content.backdropUrl) || null;
+  const currentBackdrop = serviceBackdrop ?? current?.backdropUrl ?? null;
+  useEffect(() => {
+    if (!serviceBackdrop) return onPicture(currentBackdrop);
+    // going along the services does not change the light at each of them, only the one that is stayed on
+    const timer = window.setTimeout(() => onPicture(serviceBackdrop), LIGHT_FOLLOWS_MS);
+    return () => window.clearTimeout(timer);
+  }, [serviceBackdrop, currentBackdrop, onPicture]);
   // one trailer lookup per slide, made when it comes into view (visitors without an account are asked to sign in when they press the button)
   const trailer = useTrailer(current, signedIn);
   if (!current) return null;
@@ -100,7 +120,7 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
     const noTrailer = isCurrent && signedIn && trailer.kind !== "found";
     const trailerNote = isCurrent && signedIn && trailer.kind === "notFound" ? "No trailer found for this title" : undefined;
     // the slide on its way out is only a picture: hidden from assistive tech and not interactive
-    const passive = isCurrent ? {} : ({ "aria-hidden": true, inert: "" } as Record<string, unknown>);
+    const passive = isCurrent && !channel.shown ? {} : ({ "aria-hidden": true, inert: "" } as Record<string, unknown>);
     return (
       <div key={isCurrent ? item.id : `${item.id}-leaving`} className="hero__slide" data-anim={anim} {...passive}>
         <div className="hero__layer">
@@ -124,7 +144,7 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
           </p>
           {item.genres.length ? <p className="hero__genres hero-shadow">{item.genres.map((g) => g.name).join("  ·  ")}</p> : null}
           <div className="hero__more">
-            <div className="hero__moreclip">
+            <div className="hero__moreclip" data-spatial-fold="true">
               <div className="hero__morepad">
                 {item.description ? <p className="hero__desc hero-shadow clamp-3">{item.description}</p> : null}
                 {modern ? (
@@ -181,12 +201,31 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
   return (
     <section
       className={modern ? "hero hero--card" : "hero"}
-      data-expanded={engaged}
+      data-expanded={engaged && !onService}
+      data-services={services.length > 0 ? "true" : undefined}
+      data-channel={channel.shown && !channel.leaving ? "true" : undefined}
       aria-label="Featured"
-      onMouseEnter={() => setEngaged(true)}
-      onMouseLeave={() => setEngaged(false)}
-      onFocusCapture={() => setEngaged(true)}
-      onBlurCapture={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setEngaged(false)}
+      onMouseEnter={() => {
+        setEngaged(true);
+        channel.warm();
+        channel.cancel("leave"); // back before the service's title gave way: it stays
+      }}
+      onMouseLeave={() => {
+        setEngaged(false);
+        channel.point(null, CHANNEL_STAYS_MS);
+      }}
+      onFocusCapture={(event) => {
+        setEngaged(true);
+        channel.warm();
+        channel.cancel("leave");
+        // on from the bar while its service has no title on show: the featured title and its buttons open as usual
+        if (!channel.shown && !event.target.closest(".svcbar")) channel.point(null);
+      }}
+      onBlurCapture={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setEngaged(false);
+        channel.point(null, CHANNEL_STAYS_MS);
+      }}
       // swipe left / right to change title (the dots are small targets on a phone)
       onTouchStart={(event) => {
         const t = event.touches[0];
@@ -205,6 +244,8 @@ function Hero({ items, onPicture }: { items: Content[]; onPicture: (url: string 
     >
       {leaving && leavingItem ? slide(leavingItem, `out-${leaving.dir}`, false) : null}
       {slide(current, leaving ? `in-${dir}` : undefined, true)}
+      {channel.shown ? <ServiceTitle preview={channel.shown} under={channel.under} leaving={channel.leaving} /> : null}
+      {services.length > 0 ? <ServicesBar services={services} channel={channel} /> : null}
       {items.length > 1 ? (
         <div className="hero__dots" role="group" aria-label="Featured titles">
           <button type="button" className="hero__pause" aria-label={paused ? "Start the automatic slide show" : "Pause the automatic slide show"} onClick={() => setPaused((p) => !p)}>
@@ -261,8 +302,9 @@ export function Home() {
       {state.heroPending ? <HeroSkeleton /> : <Hero items={state.hero} onPicture={setPicture} />}
       {wide ? <HomeGlow url={picture} upcoming={pictures} /> : <HomeWash url={picture} />}
       <div className="home__rows">
-        {/* the streaming-service tiles come right under the featured card; on a phone they sit above "Picked for you" (after Continue Watching when there is one) */}
-        {wide ? <StreamingTiles /> : null}
+        {/* the streaming services are inside the featured card; without one they are a row of their own, as on a phone and in the original layout, where they sit
+            above "Picked for you" (after Continue Watching when there is one) */}
+        {wide && !state.heroPending && state.hero.length === 0 ? <StreamingTiles /> : null}
         {rows.map((section, index) => (
           <Fragment key={section.id}>
             {!wide && index === tilesAt ? <StreamingTiles /> : null}

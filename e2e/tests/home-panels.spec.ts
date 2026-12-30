@@ -92,6 +92,13 @@ test.describe("Home's rows open a title in place", () => {
     await page.waitForTimeout(600);
     await page.keyboard.press("ArrowUp");
     await expect(page.locator(".hero :focus")).toHaveCount(1);
+    if (await page.locator(".svcbar :focus").count()) {
+      // the streaming services along the card's lower edge come first, then its buttons
+      await page.waitForTimeout(600);
+      await page.keyboard.press("ArrowUp");
+      await expect(page.locator(".hero__actions :focus")).toHaveCount(1);
+      await expect.poll(() => page.locator(".hero__actions :focus").evaluate((el) => el.closest(".hero__moreclip")?.getBoundingClientRect().height ?? 100)).toBeGreaterThan(50);
+    }
     await page.waitForTimeout(600);
     await page.keyboard.press("ArrowUp");
     await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();

@@ -837,7 +837,7 @@ interface AddonRows {
   rows: HomeSection[];
 }
 
-/** Settings → Home Rows: a short hub (the streaming tiles, then one card per installed addon that has rows), each opening a page with all of its items in one list. */
+/** Settings → Home Rows: a short hub (the streaming services, then one card per installed addon that has rows), each opening a page with all of its items in one list. */
 function HomeRowsPane() {
   const providers = useProviders((s) => s.providers);
   const ready = useAddonsReady();
@@ -888,7 +888,7 @@ function HomeRowsPane() {
   if (showing === "hub") {
     const visibleCount = services.filter((id) => isServiceVisible(id, prefs.hiddenRowIds)).length;
     const cards: Array<{ key: string; title: string; summary: string }> = [
-      ...(services.length > 0 ? [{ key: "streaming", title: "Streaming tiles", summary: `${visibleCount} of ${services.length} on Home` }] : []),
+      ...(services.length > 0 ? [{ key: "streaming", title: "Streaming services", summary: `${visibleCount} of ${services.length} on Home` }] : []),
       ...addons.map((a) => ({ key: `addon:${a.id}`, title: a.name, summary: `${a.rows.filter((r) => !prefs.hiddenRowIds.includes(r.id)).length} of ${a.rows.length} rows on Home` })),
     ];
     return (
@@ -920,7 +920,7 @@ function HomeRowsPane() {
   let toggle: (id: string, on: boolean) => void;
   let move: (id: string, delta: number) => void;
   if (showing === "streaming") {
-    title = "Streaming tiles";
+    title = "Streaming services";
     entries = services.map((id) => ({ id, title: streamingServiceById(id)?.name ?? id, on: isServiceVisible(id, prefs.hiddenRowIds) }));
     toggle = (id, on) => setServiceVisible(id, on);
     move = (id, delta) => {

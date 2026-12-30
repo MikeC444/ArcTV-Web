@@ -5,7 +5,8 @@ import { playSound } from "./sounds";
  * Directional-key (D-pad style) navigation — an *additional* interaction mode next to mouse, touch and Tab.
  * Arrow keys move focus to the geometrically nearest focusable element in that direction, like the Fire TV remote.
  * It never engages inside text fields / sliders, and any subtree can opt out with data-spatial="off" (the player
- * handles its own keys). `data-spatial-line` marks a line of buttons that UP and DOWN reach from any column.
+ * handles its own keys). `data-spatial-line` marks a line of buttons that UP and DOWN reach from any column, `data-spatial-fold` a part of the page that
+ * can be folded shut with buttons in it.
  */
 const FOCUSABLE = 'a[href], button:not([disabled]), [role="button"]:not([aria-disabled="true"]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 type Direction = "up" | "down" | "left" | "right";
@@ -24,6 +25,9 @@ function visibleRect(el: Element): DOMRect | null {
   const style = getComputedStyle(el);
   if (style.visibility === "hidden" || style.display === "none" || style.pointerEvents === "none") return null;
   if (el.closest("[inert], [aria-hidden='true']")) return null;
+  // folded shut, what is in there still has the place it would open to, over whatever is below: it counts as being at the fold
+  const fold = el.closest("[data-spatial-fold]")?.getBoundingClientRect();
+  if (fold && fold.height < 2) return { left: rect.left, right: rect.right, width: rect.width, x: rect.x, top: fold.top, bottom: fold.top, y: fold.top, height: 0 } as DOMRect;
   return rect;
 }
 
