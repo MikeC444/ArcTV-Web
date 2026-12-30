@@ -14,6 +14,7 @@ import { useAddonsReady, useHasAnime, useStreamingServices, useWatchedIds, withW
 import { withoutBlocked } from "../../domain/blockedGenres";
 import { useBlockedSet } from "../../state/blockedGenres";
 import { useMyList, type SavedListItem } from "../../state/myList";
+import { useAuth } from "../../state/auth";
 import { fetchServiceTitles } from "../../state/streamingTitles";
 import { BackButton } from "../components/BackButton";
 import { Pill } from "../components/Buttons";
@@ -69,7 +70,9 @@ function usePager(kind: { type: "type"; value: ContentType; genre?: string | nul
   const ready = useAddonsReady();
   const genreOfType = kind.type === "type" || kind.type === "anime" ? kind.genre ?? undefined : undefined; // the Movies / TV Shows / Anime drop-down
   const kindKey = `${kind.type}:${kind.type === "anime" ? "" : kind.value}:${genreOfType ?? ""}`;
-  const cacheKey = `${kindKey}|${providers.map((p) => p.id).join(",")}`;
+  // a visitor's lists end sooner than an account's (see fetchServiceTitles), so signing in starts them anew
+  const signedOut = useAuth((s) => s.status === "signedOut");
+  const cacheKey = `${kindKey}|${providers.map((p) => p.id).join(",")}${signedOut ? "|visitor" : ""}`;
   const cachedAtStart = pagerCache.get(cacheKey);
   const [items, setItems] = useState<Content[]>(() => cachedAtStart?.items ?? []);
   const [status, setStatus] = useState<Pager["status"]>(cachedAtStart ? "loaded" : "loading");

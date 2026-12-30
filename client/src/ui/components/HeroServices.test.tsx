@@ -97,6 +97,18 @@ describe("the streaming services in the featured card", () => {
     expect(screen.queryByText("Popular on Disney+")).toBeNull();
   });
 
+  it("shows the title when the mouse was already there (back from the service's page), as soon as it moves, however much it moves", async () => {
+    show();
+    for (let i = 0; i < 5; i++) {
+      fireEvent.pointerMove(link("Netflix"), mouse);
+      await wait(50);
+    }
+    expect(screen.getByText("Popular on Netflix")).toBeTruthy();
+    fireEvent.pointerMove(link("Netflix"), mouse);
+    await wait(500);
+    expect(state.servicePreview).toHaveBeenCalledTimes(1);
+  });
+
   it("shows only the last one pointed at when an earlier one answers late", async () => {
     let late: (value: unknown) => void = () => {};
     state.servicePreview.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));

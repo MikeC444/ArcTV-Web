@@ -81,6 +81,8 @@ export function useServiceChannel(services: readonly string[]): ServiceChannel {
 
   const point = useCallback(
     (service: string | null, delayMs = 0) => {
+      // already on it, or about to be: the mouse moving on over the same service does not start the wait again
+      if (service !== null && delayMs > 0 && (next.current === service || (next.current === undefined && wanted.current === service))) return;
       window.clearTimeout(waiting.current);
       const go = () => {
         next.current = undefined;

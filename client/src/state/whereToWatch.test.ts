@@ -4,7 +4,7 @@ import type { Content } from "../domain/types";
 import { api } from "../lib/api";
 import { forgetWhereToWatch, onService, serviceTitles } from "./whereToWatch";
 
-vi.mock("../lib/api", () => ({ api: vi.fn() }));
+vi.mock("../lib/api", () => ({ api: vi.fn(), onSessionExpired: () => () => undefined }));
 const asked = vi.mocked(api);
 const title = (id: string): Content => ({ id, type: "MOVIE", title: id, description: "", posterUrl: null, backdropUrl: null, year: null, runtimeMinutes: null, rating: null, genres: [], cast: [], seasons: [], watched: false, providerId: "a" });
 const provider = { id: "a", streamingServices: () => ["netflix"], getServiceItems: async () => [title("tt1"), title("own")] } as unknown as CatalogProvider;

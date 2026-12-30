@@ -50,6 +50,8 @@ export function ServicesBar({ services, channel }: { services: readonly string[]
                 style={{ "--svc": barColor(id) } as CSSProperties}
                 draggable={false}
                 onPointerEnter={(event) => event.pointerType === "mouse" && channel.point(id, POINT_MS)}
+                // Back to Home with the mouse still resting here: the page was made anew under it, so no "enter" comes, only its next movement
+                onPointerMove={(event) => event.pointerType === "mouse" && channel.point(id, POINT_MS)}
                 onPointerDown={(event) => (touch.current = event.pointerType !== "mouse")}
                 onFocus={(event) => event.currentTarget.matches(":focus-visible") && channel.point(id, POINT_MS)}
                 onClick={(event) => {

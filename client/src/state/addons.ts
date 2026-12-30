@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import cinemetaManifest from "../assets/cinemeta_manifest.json";
+import streamingCatalogsManifest from "../assets/streaming_catalogs_manifest.json";
 import { StremioAddonProvider } from "../domain/provider";
 import { useProviders } from "../domain/registry";
 import { clearAddonCache, fetchManifest, normalizeManifest } from "../domain/stremio/client";
@@ -11,6 +12,12 @@ import { Outbox, readJson, writeJson } from "./persist";
 import { libraryKey, libraryName } from "./profile";
 
 export const CINEMETA_MANIFEST_URL = "https://v3-cinemeta.strem.io/manifest.json";
+/**
+ * The Streaming Catalogs addon the server gives every account (`server/src/data/streamingCatalogsManifest.ts` in ArcTV-AndroidTV, where the address is
+ * explained; keep the two alike): what is on Netflix, Disney+ and the other services. It has no details of its own, so titles open through Cinemeta.
+ */
+export const STREAMING_CATALOGS_MANIFEST_URL =
+  "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibSxwbXAsaGx1LHBjcCxjcnUsbWdsLGN0cyxuZmssaGF5LGNsdixnb3AsamhzLHNzdCx2aWwsbmx6LHplZSxzdHosZHBlLG1iaSxzZ28sc29ueWxpdixtcDksdmlrLGNwZCxiYm8sc2hkLGJiYyxhbDQsY3JjLGlxaSxpdHYsYWN0Ojo6MTc5MjI0Njc1MzI5NTowOjA6R0I%3D/manifest.json";
 
 /** The synced shape (user_addons row). `manifestJson` is echoed back verbatim so nothing an addon declares is lost in a round trip. */
 interface AddonDto {
@@ -55,7 +62,7 @@ interface AddonsState {
   retryPending(): Promise<void>;
   /** A brand-new account (everything empty in the cloud) gets the same default a fresh TV gets: Cinemeta. */
   bootstrapDefault(): void;
-  /** Visitors without an account browse with the default addon (Cinemeta); nothing is stored or synced. */
+  /** Visitors without an account browse with what a new account starts with: Cinemeta, and Streaming Catalogs for the streaming services. Nothing is stored or synced. */
   loadGuestDefault(): void;
 }
 
@@ -174,10 +181,10 @@ export const useAddons = create<AddonsState>((set, get) => {
 
     loadGuestDefault() {
       outbox = null;
-      const raw = cinemetaManifest as unknown as Record<string, unknown>;
-      const addon: StoredAddon = { manifestUrl: CINEMETA_MANIFEST_URL, manifest: normalizeManifest(raw), enabled: true, raw };
-      set({ userId: null, addons: [addon], ready: true });
-      useProviders.getState().replaceAll([new StremioAddonProvider(addon.manifestUrl, addon.manifest)]);
+      const defaults: [string, unknown][] = [[CINEMETA_MANIFEST_URL, cinemetaManifest], [STREAMING_CATALOGS_MANIFEST_URL, streamingCatalogsManifest]];
+      const addons = defaults.map(([manifestUrl, json]): StoredAddon => ({ manifestUrl, manifest: normalizeManifest(json as Record<string, unknown>), enabled: true, raw: json as Record<string, unknown> }));
+      set({ userId: null, addons, ready: true });
+      useProviders.getState().replaceAll(addons.map((a) => new StremioAddonProvider(a.manifestUrl, a.manifest)));
     },
 
     bootstrapDefault() {

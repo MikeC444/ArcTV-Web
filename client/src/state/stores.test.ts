@@ -381,6 +381,20 @@ describe("Addons", () => {
 
 });
 
+describe("a visitor without an account", () => {
+  it("browses with Cinemeta and the streaming services, stores nothing, and has only the account's own addons after signing in", async () => {
+    const before = localStorage.length;
+    useAddons.getState().loadGuestDefault();
+    expect(useAddons.getState().addons.map((a) => a.manifest.id)).toEqual(["com.linvo.cinemeta", "pw.ers.netflix-catalog"]);
+    const services = useProviders.getState().providers.flatMap((p) => p.streamingServices?.() ?? []);
+    expect(services).toEqual(expect.arrayContaining(["netflix", "prime", "disney", "max", "apple", "paramount", "hulu", "peacock", "iplayer", "shudder"]));
+    expect(localStorage.length).toBe(before);
+    expect(calls).toHaveLength(0);
+    hydrateAll("u1");
+    expect(useAddons.getState().addons).toHaveLength(0);
+  });
+});
+
 describe("account isolation in the browser", () => {
   it("one user's cache and queued writes are never visible to — or pushed as — another user", async () => {
     hydrateAll("alice");

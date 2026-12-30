@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
-vi.mock("../lib/api", () => ({ api }));
+vi.mock("../lib/api", () => ({ api, onSessionExpired: () => () => undefined }));
+import { useAuth } from "./auth";
 import { fetchServiceTitles, viewerRegion } from "./streamingTitles";
 
 beforeEach(() => {
   api.mockReset();
+  useAuth.setState({ status: "signedIn" });
 });
 
 describe("viewerRegion", () => {
@@ -24,6 +26,12 @@ describe("viewerRegion", () => {
 });
 
 describe("fetchServiceTitles", () => {
+  it("asks nothing for a visitor without an account, whom the server would refuse", async () => {
+    useAuth.setState({ status: "signedOut" });
+    expect(await fetchServiceTitles("netflix", "MOVIE", 1, "a")).toEqual({ available: false, items: [], totalPages: 0 });
+    expect(api).not.toHaveBeenCalled();
+  });
+
   it("asks for one service, type and page and turns the answer into titles that open through the addon", async () => {
     api.mockResolvedValue({
       available: true,

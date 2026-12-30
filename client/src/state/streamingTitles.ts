@@ -1,5 +1,6 @@
 import type { Content, ContentType } from "../domain/types";
 import { api } from "../lib/api";
+import { useAuth } from "./auth";
 
 interface ServiceTitle {
   imdbId: string;
@@ -51,9 +52,11 @@ export function viewerRegion(
 
 /**
  * One page (about 20) of a service's movies or series, most popular first, beyond what its addon lists. Titles open through `providerId` (the addon the
- * service page came from) like the addon's own do. Never throws: a failed ask is "not available".
+ * service page came from) like the addon's own do. Never throws: a failed ask is "not available", and so is one by a visitor without
+ * an account (the server only answers accounts).
  */
 export async function fetchServiceTitles(service: string, type: ContentType, page: number, providerId: string | null): Promise<ServiceTitlesPage> {
+  if (useAuth.getState().status === "signedOut") return { available: false, items: [], totalPages: 0 };
   try {
     const query = new URLSearchParams({ service, type, page: String(page), region: viewerRegion() });
     const answer = await api<ServiceTitlesAnswer>(`/user/streaming-titles?${query}`);
