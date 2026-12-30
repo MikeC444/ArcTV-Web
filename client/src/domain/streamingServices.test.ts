@@ -84,7 +84,7 @@ describe("services that are off until the person turns them on", () => {
   it("keeps the default order with Shudder well back, and every service listed once", () => {
     const ids = STREAMING_SERVICES.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.slice(0, 10)).toEqual(["netflix", "prime", "apple", "max", "disney", "paramount", "hulu", "peacock", "iplayer", "shudder"]);
+    expect(ids.slice(0, 10)).toEqual(["netflix", "disney", "prime", "apple", "max", "paramount", "hulu", "peacock", "iplayer", "shudder"]);
     expect(STREAMING_SERVICES.filter((s) => !s.off).map((s) => s.id)).toEqual(ids.slice(0, 10));
   });
   it("knows the services in the real addon's full platform list", () => {
