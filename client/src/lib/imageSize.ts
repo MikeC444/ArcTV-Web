@@ -22,3 +22,11 @@ export function sharpPoster(url: string | null | undefined): string | null {
 export function glowBackdrop(url: string): string {
   return url.replace(/(\/(?:background|poster)\/)(?:medium|large)(\/)/i, "$1small$2").replace(/(\/t\/p\/)(?:original|w\d+)(\/)/i, "$1w300$2");
 }
+
+/** A poster drawn small, `width` pixels across: the smallest copy that is still sharp. The caller falls back to the original address. */
+export function thumbPoster(url: string, width: number): string {
+  return url
+    .replace(/(\/poster\/)(?:medium|large)(\/)/i, "$1small$2")
+    .replace(/(images\.justwatch\.com\/poster\/\d+\/)s\d+(\/)/i, `$1${width <= 180 ? "s166" : width <= 300 ? "s276" : "s332"}$2`)
+    .replace(/(\/t\/p\/)(?:original|w\d+)(\/)/i, `$1${width <= 200 ? "w185" : "w342"}$2`);
+}

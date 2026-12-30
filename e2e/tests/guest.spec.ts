@@ -37,7 +37,7 @@ test.describe("browsing without an account", () => {
     await expect(page).toHaveURL(/\/movies$/);
   });
 
-  test("the streaming services are there too: a title of the one pointed at, and its page; playing asks for an account", async ({ page }) => {
+  test("the streaming services are there too, with posters, and their pages open", async ({ page }) => {
     await browseAsGuest(page);
     await page.route(/baby-beamup\.club\/.*\/catalog\//, async (route) => {
       const answer = await route.fetch({ url: `${ADDON}/services/catalog/movie/nfx.json` });
@@ -48,17 +48,13 @@ test.describe("browsing without an account", () => {
     await page.goto("/");
     const netflix = page.getByRole("link", { name: "Netflix titles", exact: true });
     await expect(netflix).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".svcbar__cell")).toHaveCount(10);
-    await netflix.hover();
-    await expect(page.getByText("Popular on Netflix")).toBeVisible();
+    await expect(page.locator(".fan")).toHaveCount(10);
+    await netflix.scrollIntoViewIfNeeded();
+    await expect(netflix.locator(".fan__card img")).toHaveCount(3);
     await netflix.click();
     await expect(page).toHaveURL(/\/streaming\/netflix$/);
-    await expect(page.locator("main .card__surface, .grid .card__surface, .wall a").first()).toBeVisible();
+    await expect(page.locator("main .card__surface").first()).toBeVisible();
     expect(refused).toEqual([]);
-    await page.goBack();
-    await netflix.hover();
-    await page.locator(".hero__channel").getByRole("button", { name: "Play" }).click();
-    await expect(page).toHaveURL(/\/auth$/);
   });
 
   test("pressing Play asks for an account, and signing in brings the person back to that title's sources", async ({ page }) => {

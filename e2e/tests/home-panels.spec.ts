@@ -82,6 +82,9 @@ test.describe("Home's rows open a title in place", () => {
     await openSignedIn(page, account);
     const rows = page.locator(".home__rows .row[data-panels]");
     await expect(rows.nth(2)).toBeVisible();
+    // the suggestions' row comes a moment after the others, above them: counting starts once no more rows arrive
+    let before = "";
+    await expect.poll(async () => { const now = (await rows.evaluateAll((all) => all.map((row) => row.getAttribute("aria-label")))).join("|"); const same = now === before; before = now; return same; }, { intervals: [1000] }).toBe(true);
     await page.keyboard.press("Tab"); // keyboard mode
     await rows.nth(2).locator(".card__surface").first().focus();
     for (const above of [1, 0]) {
@@ -89,16 +92,13 @@ test.describe("Home's rows open a title in place", () => {
       await page.keyboard.press("ArrowUp");
       await expect(rows.nth(above).locator(".card__surface:focus")).toHaveCount(1);
     }
+    // the streaming services come between the first row and the featured card
+    await page.waitForTimeout(600);
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".fan:focus")).toHaveCount(1);
     await page.waitForTimeout(600);
     await page.keyboard.press("ArrowUp");
     await expect(page.locator(".hero :focus")).toHaveCount(1);
-    if (await page.locator(".svcbar :focus").count()) {
-      // the streaming services along the card's lower edge come first, then its buttons
-      await page.waitForTimeout(600);
-      await page.keyboard.press("ArrowUp");
-      await expect(page.locator(".hero__actions :focus")).toHaveCount(1);
-      await expect.poll(() => page.locator(".hero__actions :focus").evaluate((el) => el.closest(".hero__moreclip")?.getBoundingClientRect().height ?? 100)).toBeGreaterThan(50);
-    }
     await page.waitForTimeout(600);
     await page.keyboard.press("ArrowUp");
     await expect(page.locator(".navitem[data-selected='true']")).toBeFocused();

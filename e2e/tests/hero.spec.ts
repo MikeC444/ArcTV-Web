@@ -66,79 +66,60 @@ test.describe("home hero", () => {
     await expect(page).toHaveURL(/\/detail\//);
   });
 
-  test("the streaming services are inside the card: pointing at one shows a title of it, pressing it opens its page", async ({ page }) => {
-    const account = await newAccount("servicebar");
+  test("the streaming services come right under the card as hands of three posters: the mouse opens one, pressing it opens its page, and a reload deals others", async ({ page }) => {
+    const account = await newAccount("servicefans");
     await account.tv.installAddon(`${ADDON}/services/manifest.json`);
     await account.tv.seedContinueWatching({ contentId: "fxm901", title: "CW" });
     await openSignedIn(page, account);
-    await expect(page.locator(".hero__slide .hero__content h1").first()).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".row--streaming")).toHaveCount(0); // no row of its own any more: Continue Watching comes right under the card
-    await expect(page.locator(".home__rows .row").first()).toHaveAttribute("aria-label", "Continue Watching");
-    const card = (await page.locator(".hero").boundingBox())!;
-    const bar = (await page.locator(".svcbar").boundingBox())!;
-    expect(bar.y).toBeGreaterThan(card.y);
-    expect(bar.y + bar.height).toBeLessThan(card.y + card.height);
-    // the title and buttons are clear of the bar
-    await page.mouse.move(1200, 400);
-    const play = page.locator(".hero__slide").getByRole("button", { name: "Play" });
-    await expect.poll(async () => (await play.boundingBox())!.height).toBeGreaterThan(30);
-    await expect.poll(async () => { const b = (await play.boundingBox())!; return b.y + b.height < bar.y; }).toBe(true);
-
+    await expect(page.locator(".hero__content h1").first()).toBeVisible({ timeout: 20_000 });
     const netflix = page.getByRole("link", { name: "Netflix titles" });
-    await netflix.hover();
-    await expect(page.getByText("Popular on Netflix")).toBeVisible();
-    await expect(netflix).toHaveAttribute("data-on", "true");
-    const first = await page.locator(".hero__channel h2").evaluate((el) => el.querySelector("img")?.alt ?? el.textContent);
-    // up to its buttons: it stays; off the card: the featured titles are back
-    await page.getByRole("link", { name: "Open Netflix" }).hover();
-    await page.waitForTimeout(700);
-    await expect(page.getByText("Popular on Netflix")).toBeVisible();
-    await page.mouse.move(960, 1070);
-    await expect(page.locator(".hero__channel")).toHaveCount(0);
-    await expect(page.locator(".hero__slide .hero__content h1").first()).toBeVisible();
+    await expect(page.locator(".home__rows .row").first()).toHaveAttribute("aria-label", "Streaming services"); // before Continue Watching
+    const card = (await page.locator(".hero").boundingBox())!;
+    expect((await netflix.boundingBox())!.y).toBeGreaterThan(card.y + card.height);
+    await netflix.scrollIntoViewIfNeeded();
+    const posters = () => netflix.locator(".fan__card img").evaluateAll((all) => all.map((i) => i.getAttribute("src")!));
+    await expect.poll(async () => (await posters()).length).toBe(3);
+    const first = await posters();
+    expect(new Set(first).size).toBe(3);
 
-    // the arrow keys go from the first row to the bar, and on to the title's buttons
-    await page.keyboard.press("Tab");
-    await page.locator(".home__rows .row .card__surface").first().focus();
-    await page.waitForTimeout(600);
-    await page.keyboard.press("ArrowUp");
-    await expect(page.locator(".svcbar__item:focus")).toHaveCount(1);
-    await expect(page.locator(".hero__channel")).toBeVisible();
-    await page.keyboard.press("ArrowUp");
-    await expect(page.locator(".hero__channel :focus")).toHaveCount(1);
-
-    // started again, the same service shows another title
-    await page.reload();
-    await expect(page.locator(".hero__slide .hero__content h1").first()).toBeVisible({ timeout: 20_000 });
+    const left = netflix.locator('.fan__card[data-at="1"]');
+    const closed = (await left.boundingBox())!.x;
     await netflix.hover();
-    await expect(page.getByText("Popular on Netflix")).toBeVisible();
-    expect(await page.locator(".hero__channel h2").evaluate((el) => el.querySelector("img")?.alt ?? el.textContent)).not.toBe(first);
+    await expect.poll(async () => (await left.boundingBox())!.x).toBeLessThan(closed - 15);
     await netflix.click();
     await expect(page).toHaveURL(/\/streaming\/netflix$/);
+    await page.goBack();
+    await expect.poll(posters).toEqual(first); // the same until the app is started again
+    await page.reload();
+    await netflix.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await posters()).length).toBe(3);
+    expect((await posters()).filter((p) => first.includes(p))).toEqual([]);
   });
 
-  test("the bar holds the services chosen in Home Rows, all inside it, and scrolls by whole ones when there are many", async ({ page }) => {
-    const account = await newAccount("servicechoice");
+  test("six streaming services fit across, before and after the row is scrolled, and one turned off in Home Rows is gone", async ({ page }) => {
+    const account = await newAccount("sixservices");
     await account.tv.installAddon(`${ADDON}/services/manifest.json`);
-    await openSignedIn(page, account, "/settings/home-rows");
-    await page.getByRole("button", { name: /Streaming services/ }).click();
-    const row = page.getByRole("switch", { name: "Netflix", exact: true });
-    await expect(row).toBeVisible();
-    const chosen = await page.locator(".homerow .homerow__toggle[aria-checked='true']").count();
-    await row.click();
-    await page.goto("/");
-    const cells = page.locator(".svcbar__cell");
-    await expect(cells).toHaveCount(chosen - 1, { timeout: 20_000 });
-    await expect(page.getByRole("link", { name: "Netflix titles" })).toHaveCount(0);
+    await openSignedIn(page, account);
+    const row = page.locator(".fans");
+    await expect(row.locator(".fan").nth(6)).toBeAttached({ timeout: 20_000 });
+    // [how many show at all, how many show whole]
     const showing = () =>
-      page.locator(".svcbar__strip").evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        const all = Array.from(el.children).map((c) => c.getBoundingClientRect());
-        return [all.filter((t) => t.right > box.left + 1 && t.left < box.right - 1).length, all.filter((t) => t.left > box.left - 1 && t.right < box.right + 1).length];
+      row.evaluate((el) => {
+        const box = el.querySelector(".row__scroller")!.getBoundingClientRect();
+        const edge = parseFloat(getComputedStyle(el.querySelector(".row__scroller")!).paddingLeft) + 1; // room for an opened hand
+        const fans = Array.from(el.querySelectorAll(".fan")).map((fan) => fan.getBoundingClientRect());
+        return [fans.filter((f) => f.right > box.left + edge && f.left < box.right - edge).length, fans.filter((f) => f.left > box.left - 1 && f.right < box.right + 1).length];
       });
-    const fit = Math.min(chosen - 1, 10);
-    await expect.poll(showing).toEqual([fit, fit]);
-    await page.locator(".svcbar__strip").evaluate((el) => el.scrollBy({ left: 90 }));
-    await expect.poll(showing).toEqual([fit, fit]);
+    await expect.poll(showing).toEqual([6, 6]);
+    await row.locator(".row__scroller").evaluate((el) => el.scrollBy({ left: 200 })); // less than one place
+    await expect.poll(() => row.locator(".row__scroller").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(showing).toEqual([6, 6]);
+
+    await page.goto("/settings/home-rows");
+    await page.getByRole("button", { name: /Streaming services/ }).click();
+    await page.getByRole("switch", { name: "Netflix", exact: true }).click();
+    await page.goto("/");
+    await expect(row.locator(".fan").first()).toBeAttached({ timeout: 20_000 });
+    await expect(row.getByRole("link", { name: "Netflix titles" })).toHaveCount(0);
   });
 });
